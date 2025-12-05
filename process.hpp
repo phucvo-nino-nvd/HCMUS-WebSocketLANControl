@@ -5,66 +5,71 @@
 #include <boost/beast/websocket.hpp>
 #include <boost/asio.hpp>
 #include <windows.h>
-#include <tlhelp32.h>
-#include <dwmapi.h>
-#include <shellapi.h>
 #include <string>
-#pragma comment(lib, "dwmapi.lib")
+
+#include <tlhelp32.h>   // for listing processes
+#include <shellapi.h>   // for start / stop process
+# include <psapi.h>     // for getting process name from PID
 
 class Process {
     std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> m_ws;
-
 public:
     Process(std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> ws)
         : m_ws(ws) {}
-
+    ~Process() {}
+public:
     void send(const uint8_t* data, size_t size) {
         m_ws->binary(false);
         m_ws->write(boost::asio::buffer(data, size));
     }
 
 private:
-    BOOL IsAltTabWindow(HWND hWnd) {
-        if (!IsWindowVisible(hWnd))
-            return FALSE;
+    static BOOL IsAltTab(HWND h) {
+        if (h == GetShellWindow()) return FALSE;
 
-        if (GetWindow(hWnd, GW_OWNER) != NULL)
-            return FALSE;
+        HWND root = GetAncestor(h, GA_ROOTOWNER);
+        HWND last;
 
-        LONG exStyle = GetWindowLong(hWnd, GWL_EXSTYLE);
-        if (exStyle & WS_EX_TOOLWINDOW)
-            return FALSE;
-
-        BOOL cloaked = FALSE;
-        DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-        if (cloaked)
-            return FALSE;
-
-        if (GetWindowTextLengthA(hWnd) == 0)
-            return FALSE;
-
-        return TRUE;
+        while ((last = GetLastActivePopup(root)) != last)
+        {
+            if (IsWindowVisible(last)) break;
+            root = last;
+        }
+        return (root == h);
     }
+    static BOOL CALLBACK EnumApps(HWND hWnd, LPARAM lParam) {
+        auto* out = (std::string*)lParam;
 
-    BOOL OnEnumWindow(HWND hWnd) {
-        if (!IsAltTabWindow(hWnd))
+        if (!IsWindowVisible(hWnd))
             return TRUE;
 
-        char title[256];
+        char title[512];
         GetWindowTextA(hWnd, title, sizeof(title));
+        if (!title[0])
+            return TRUE;
 
-        std::string msg = "Window: ";
-        msg += title;
+        if (!IsAltTab(hWnd))
+            return TRUE;
 
-        send((uint8_t*)msg.data(), msg.size());
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hWnd, &pid);
+
+        HANDLE p = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
+        if (!p) return TRUE;
+
+        char pname[MAX_PATH] = {0};
+        GetModuleBaseNameA(p, NULL, pname, MAX_PATH);
+        CloseHandle(p);
+
+        if (_stricmp(pname, "ApplicationFrameHost.exe") == 0) return TRUE; 
+        if (_stricmp(pname, "TextInputHost.exe") == 0) return TRUE;       
+        if (strstr(title, "Settings")) return TRUE;
+
+        (*out) += title;
+        (*out) += "\n";
+
         return TRUE;
     }
-
-    static BOOL CALLBACK EnumWindowsCallback(HWND hWnd, LPARAM lParam) {
-        Process* self = reinterpret_cast<Process*>(lParam);
-        return self->OnEnumWindow(hWnd);
-    }
-
 public:
     void list_processes() {
         HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -86,11 +91,14 @@ public:
 
         send((uint8_t*)output.c_str(), output.size());
         CloseHandle(hSnapshot);
-}
-
+    } 
     void list_applications() {
-        EnumWindows(EnumWindowsCallback, (LPARAM)this);
-    }
+        std::string out;
+        EnumWindows(EnumApps, (LPARAM)&out);
+
+        if (out.empty()) out = "No applications found\n";
+        send((uint8_t*)out.c_str(), out.size());
+    }    
     void start(const std::string& name) {
         std::string exe = name;
 

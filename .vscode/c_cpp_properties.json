@@ -4,8 +4,7 @@
             "name": "Win32",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${workspaceFolder}/lib/boost_1_89_0",
-                "${workspaceFolder}/lib/stb"
+                "${workspaceFolder}/lib/boost_1_89_0"
             ],
             "defines": [
                 "_DEBUG",
