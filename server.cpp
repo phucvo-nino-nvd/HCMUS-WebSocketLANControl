@@ -36,7 +36,7 @@ int main() {
         std::string response = boost::beast::buffers_to_string(buffer.data());
         
         if (response == "screenshot") {
-            std::string command = "ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
+            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
             stream_ptr->screenshot();
             std::thread([stream_ptr, command]() {
@@ -44,14 +44,14 @@ int main() {
             }).detach();
         }
         if (response == "screen start") {
-            std::string command = "ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
+            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
             std::thread([stream_ptr, command]() {
                 stream_ptr->stream_start(command);
             }).detach();
         }
         else if (response == "webcam start") {
-            std::string command = "ffmpeg -loglevel quiet -hide_banner -f dshow -i video=\"Integrated Camera\" -f mpegts -codec:v mpeg1video -";
+            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f dshow -i video=\"Integrated Camera\" -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
             std::thread([stream_ptr, command]() {
                 stream_ptr->stream_start(command);
