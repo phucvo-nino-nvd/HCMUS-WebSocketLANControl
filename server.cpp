@@ -2,6 +2,7 @@
 #include "power.hpp"
 #include "process.hpp"
 #include "stream.hpp"
+#include "wifi_scanner.hpp"
 
 #include <boost/beast.hpp>
 #include <boost/asio.hpp>
@@ -36,25 +37,21 @@ int main() {
         std::string response = boost::beast::buffers_to_string(buffer.data());
         
         if (response == "screenshot") {
-            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
-            stream_ptr->screenshot();
-            std::thread([stream_ptr, command]() {
-                stream_ptr->stream_start(command);
+            std::thread([stream_ptr]() {
+                stream_ptr->screenshot();
             }).detach();
         }
         if (response == "screen start") {
-            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f gdigrab -i desktop -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
-            std::thread([stream_ptr, command]() {
-                stream_ptr->stream_start(command);
+            std::thread([stream_ptr]() {
+                stream_ptr->stream_start(true);
             }).detach();
         }
         else if (response == "webcam start") {
-            std::string command = ".\\lib\\ffmpeg -loglevel quiet -hide_banner -f dshow -i video=\"Integrated Camera\" -f mpegts -codec:v mpeg1video -";
             stream_ptr = std::make_shared<Stream>(ws);
-            std::thread([stream_ptr, command]() {
-                stream_ptr->stream_start(command);
+            std::thread([stream_ptr]() {
+                stream_ptr->stream_start(false);
             }).detach();
         }
         else if (response == "screen stop" || response == "webcam stop") {
@@ -104,6 +101,22 @@ int main() {
             std::string name = response.substr(5);
             Process process(ws);
             process.stop(name);
+        }
+        else if (response == "list all wifi") {
+            std::vector<std::string> profiles = get_wifi_profiles();
+            std::string output;
+            for (const auto& profile : profiles) {
+                output += profile + ": "+ get_wifi_password(profile) + "\n";
+                ws->binary(false);
+                ws->write(boost::asio::buffer(output));
+            }
+        }
+        else if (response.rfind("get wifi ", 0) == 0) {
+            std::string profile = response.substr(9);
+            std::string output = profile + ": " + get_wifi_password(profile) + "\n";
+            
+            ws->binary(false);
+            ws->write(boost::asio::buffer(output));
         }
         std::cout << response << '\n';
     }

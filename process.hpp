@@ -22,7 +22,6 @@ public:
         m_ws->binary(false);
         m_ws->write(boost::asio::buffer(data, size));
     }
-
 private:
     static BOOL IsAltTab(HWND h) {
         if (h == GetShellWindow()) return FALSE;
