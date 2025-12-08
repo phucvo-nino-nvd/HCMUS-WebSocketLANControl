@@ -24,8 +24,11 @@ int main() {
     ws->accept();
     std::cout << "WebSocket handshake completed." << std::endl;
     
-    std::shared_ptr<Stream> stream_ptr = nullptr;
-    std::shared_ptr<KeyLogger> keylogger_ptr = nullptr;
+    std::shared_ptr<Stream> stream_ptr = std::make_shared<Stream>(ws);
+    std::shared_ptr<KeyLogger> keylogger_ptr = std::make_shared<KeyLogger>(ws);
+    std::shared_ptr<Process> process_ptr = std::make_shared<Process>(ws);
+    LiveEditor live_editor;
+    
     while (true) {
         boost::beast::flat_buffer buffer;
         boost::system::error_code ec;
@@ -36,20 +39,31 @@ int main() {
         
         std::string response = boost::beast::buffers_to_string(buffer.data());
         
+        if (live_editor.is_editing()) {
+            if (response.rfind("KEYDOWN", 0) == 0) {
+                int vk = std::stoi(response.substr(8));
+                live_editor.set_key_state(vk, true);
+                
+                live_editor.update_file(std::to_string(vk));
+
+            } else if (response.rfind("KEYUP", 0) == 0) {
+                int vk = std::stoi(response.substr(6));
+                live_editor.set_key_state(vk, false);
+            }
+            continue;
+        }
+
         if (response == "screenshot") {
-            stream_ptr = std::make_shared<Stream>(ws);
             std::thread([stream_ptr]() {
                 stream_ptr->screenshot();
             }).detach();
         }
         if (response == "screen start") {
-            stream_ptr = std::make_shared<Stream>(ws);
             std::thread([stream_ptr]() {
                 stream_ptr->stream_start(true);
             }).detach();
         }
         else if (response == "webcam start") {
-            stream_ptr = std::make_shared<Stream>(ws);
             std::thread([stream_ptr]() {
                 stream_ptr->stream_start(false);
             }).detach();
@@ -61,7 +75,6 @@ int main() {
             }
         }
         else if (response == "keylog start") {
-            keylogger_ptr = std::make_shared<KeyLogger>(ws);
             std::thread([keylogger_ptr]() {
                 keylogger_ptr->run();
             }).detach();
@@ -85,22 +98,18 @@ int main() {
             power.lock_screen();
         }
         else if (response == "list process") {
-            Process process(ws);
-            process.list_processes();
+            process_ptr->list_processes();
         }
         else if (response == "list app") {
-            Process process(ws);
-            process.list_applications();
+            process_ptr->list_applications();
         }
         else if (response.rfind("start ", 0) == 0) {
             std::string name = response.substr(6);
-            Process process(ws);
-            process.start(name);
+            process_ptr->start(name);
         }
         else if (response.rfind("stop ", 0) == 0) {
             std::string name = response.substr(5);
-            Process process(ws);
-            process.stop(name);
+            process_ptr->stop(name);
         }
         else if (response == "list all wifi") {
             std::vector<std::string> profiles = get_wifi_profiles();
@@ -117,6 +126,16 @@ int main() {
             
             ws->binary(false);
             ws->write(boost::asio::buffer(output));
+        }
+        else if (response.rfind("create file", 0) == 0) {
+            std::string filename = response.substr(12);
+            process_ptr->create_file(filename);
+        }
+        else if (response.rfind("write file", 0) == 0) {
+            std::string filename = response.substr(11);
+            process_ptr->create_file(filename);
+            live_editor.set_filename(filename);
+            live_editor.set_editing(true);
         }
         if (response.size()) std::cout << response << '\n';
     }

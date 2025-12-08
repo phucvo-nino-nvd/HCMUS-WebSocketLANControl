@@ -5,11 +5,103 @@
 #include <boost/beast/websocket.hpp>
 #include <boost/asio.hpp>
 #include <windows.h>
+#include <atomic>
 #include <string>
+#include <iostream>
+#include <fstream>      // for live editor
 
 #include <tlhelp32.h>   // for listing processes
 #include <shellapi.h>   // for start / stop process
 # include <psapi.h>     // for getting process name from PID
+
+
+class LiveEditor {
+    std::string m_bufer;
+    std::string m_filename;
+    bool m_editing;
+    size_t m_cur_pos;
+    bool key_state[256] = { false };
+public:
+    LiveEditor(const std::string& filename = "demo.txt") 
+        : m_filename(filename), m_editing(false), m_cur_pos(0) {}
+    ~LiveEditor() {}
+public:
+    bool is_editing() const { return m_editing; } 
+    bool get_key_state(int vk) const { return key_state[vk]; }
+    void set_filename(const std::string& filename) { m_filename = filename; }
+    void set_editing(bool editing) { m_editing = editing; }
+    void set_key_state(int vk, bool state) { key_state[vk] = state; }
+public:
+    char resolve_char(int vk, bool shift) {
+        if (vk >= '0' && vk <= '9') {
+            const char noShift[] = "0123456789";
+            const char withShift[] = ")!@#$%^&*(";
+            int idx = vk - '0';
+            return shift ? withShift[idx] : noShift[idx];
+        }
+
+        if (vk >= 'A' && vk <= 'Z') {
+            return shift ? (char)vk : (char)(vk + 32); // A→a
+        }
+
+        switch (vk) {
+            case VK_OEM_1: return shift ? ':' : ';';
+            case VK_OEM_2: return shift ? '?' : '/';
+            case VK_OEM_3: return shift ? '~' : '`';
+            case VK_OEM_4: return shift ? '{' : '[';
+            case VK_OEM_5: return shift ? '|' : '\\';
+            case VK_OEM_6: return shift ? '}' : ']';
+            case VK_OEM_7: return shift ? '"' : '\'';
+            case VK_OEM_PLUS: return shift ? '+' : '=';
+            case VK_OEM_COMMA: return shift ? '<' : ',';
+            case VK_OEM_MINUS: return shift ? '_' : '-';
+            case VK_OEM_PERIOD: return shift ? '>' : '.';
+
+            default: return 0;
+        }
+    }
+    void save_file(const std::string& data) {
+        std::ofstream out(m_filename, std::ios::trunc);
+        out << data;
+    }
+    void update_file(const std::string& data) {
+        int vk = std::stoi(data);
+        
+        if (vk == VK_DELETE) {
+            if (m_cur_pos < m_bufer.size()) {
+                m_bufer.erase(m_cur_pos, 1);
+            }
+        }
+        else if (vk == VK_BACK) {
+            if (m_cur_pos > 0) {
+                m_bufer.erase(m_cur_pos - 1, 1);
+                m_cur_pos--;
+            }
+        }
+        else if (vk == VK_LEFT) {
+            if (m_cur_pos > 0) m_cur_pos--;
+        }
+        else if (vk == VK_RIGHT) {
+            if (m_cur_pos < m_bufer.size()) m_cur_pos++;
+        }
+        else if (vk == VK_HOME) {
+            m_cur_pos = 0;
+        }
+        else if (vk == VK_END) {
+            m_cur_pos = m_bufer.size();
+        }
+        else {
+            char ch = static_cast<char>(vk);
+            if (isalpha(ch)) ch = tolower(ch);
+            ch = resolve_char(vk, get_key_state(VK_SHIFT));
+            if (ch == 0) return;
+
+            m_bufer.insert(m_cur_pos, 1, ch);
+            m_cur_pos++;
+        }
+        save_file(m_bufer);
+    }
+};
 
 class Process {
     std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> m_ws;
@@ -19,6 +111,7 @@ public:
     ~Process() {}
 public:
     void send(const uint8_t* data, size_t size) {
+        std::string res = "send";
         m_ws->binary(false);
         m_ws->write(boost::asio::buffer(data, size));
     }
@@ -88,7 +181,7 @@ public:
             ok = Process32Next(hSnapshot, &pe);
         }
 
-        send((uint8_t*)output.c_str(), output.size());
+        send((uint8_t*)output.c_str(), output.size() + 1);
         CloseHandle(hSnapshot);
     } 
     void list_applications() {
@@ -134,5 +227,23 @@ public:
 
         CloseHandle(snap);
         return killed;
+    }
+public:
+    void create_file(std::string filename) {
+        HANDLE hFile = CreateFileA(
+            filename.c_str(),
+            GENERIC_READ,
+            FILE_SHARE_READ,
+            NULL,
+            CREATE_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL,
+            NULL
+        );
+        if (hFile == INVALID_HANDLE_VALUE) {
+            std::string error = "Failed to open file: " + filename + "\n";
+            send((uint8_t*)error.c_str(), error.size());
+            return;
+        }
+        CloseHandle(hFile);
     }
 };
