@@ -35,10 +35,14 @@ class Stream {
 
     IMFMediaSource* pSource = nullptr;
     IMFSourceReader* pReader = nullptr;
-
 public:
-    Stream(std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> ws) : m_ws(ws), m_running(true) {}
-    ~Stream() { stream_stop(); }
+    Stream(std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> ws) : m_ws(ws), m_running(true) {
+        CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    }
+    ~Stream() { 
+        stream_stop(); 
+        CoUninitialize();
+    }
 public:
     void send(uint8_t* data, size_t size) {
         m_ws->binary(true);
@@ -50,6 +54,7 @@ public:
         ConvertBMPToJPEG(hBitmap, buffer);
 
         send(buffer.data(), buffer.size());
+        DeleteObject(hBitmap);
     }
     void webcamshot() {
         do {
@@ -116,6 +121,7 @@ public:
     void stream_stop() { m_running = false; }
 private:
     HBITMAP BMPScreenshot() {
+
         HDC hScreenDC = GetDC(NULL);
         HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
 

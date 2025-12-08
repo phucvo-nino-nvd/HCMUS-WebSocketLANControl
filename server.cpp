@@ -118,7 +118,7 @@ int main() {
             ws->binary(false);
             ws->write(boost::asio::buffer(output));
         }
-        std::cout << response << '\n';
+        if (response.size()) std::cout << response << '\n';
     }
 }
 
