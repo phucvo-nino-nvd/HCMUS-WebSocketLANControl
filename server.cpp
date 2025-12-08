@@ -71,7 +71,6 @@ int main() {
         else if (response == "screen stop" || response == "webcam stop") {
             if (stream_ptr) {
                 stream_ptr->stream_stop();
-                stream_ptr = nullptr;
             }
         }
         else if (response == "keylog start") {
@@ -82,7 +81,6 @@ int main() {
         else if (response == "keylog stop") {
             if (keylogger_ptr) {
                 keylogger_ptr->stop();
-                keylogger_ptr = nullptr;
             }
         }
         else if (response == "shutdown") {
@@ -139,5 +137,12 @@ int main() {
         }
         if (response.size()) std::cout << response << '\n';
     }
+    
+    // Clean up and close
+    ws->close(boost::beast::websocket::close_code::normal);
+    stream_ptr = nullptr;
+    keylogger_ptr = nullptr;
+    process_ptr = nullptr;
+    live_editor = nullptr;
 }
 
