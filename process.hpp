@@ -16,14 +16,16 @@
 
 
 class LiveEditor {
+    std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> m_ws;
     std::string m_bufer;
     std::string m_filename;
     bool m_editing;
     size_t m_cur_pos;
     bool key_state[256] = { false };
 public:
-    LiveEditor(const std::string& filename = "demo.txt") 
-        : m_filename(filename), m_editing(false), m_cur_pos(0) {}
+    LiveEditor(std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> ws,
+        const std::string& filename = "demo.txt") 
+        : m_filename(filename), m_editing(false), m_cur_pos(0), m_ws(ws) {}
     ~LiveEditor() {}
 public:
     bool is_editing() const { return m_editing; } 
@@ -92,7 +94,19 @@ public:
         }
         else {
             char ch = static_cast<char>(vk);
+
+            // Exit editing mode on Ctrl+X
+            if (key_state[VK_CONTROL] && ch == 'X') { 
+                set_editing(false);
+
+                m_ws->binary(false);
+                m_ws->write(boost::asio::buffer("Editing stopped"));
+                return;
+            }
+
             if (isalpha(ch)) ch = tolower(ch);
+            
+            // Resolve character with Shift key
             ch = resolve_char(vk, get_key_state(VK_SHIFT));
             if (ch == 0) return;
 
