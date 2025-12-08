@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <wincodec.h>
 #include <vector>
+#include <iostream>
 #pragma comment(lib, "windowscodecs.lib")
 
 // Media Foundation includes
@@ -120,22 +121,27 @@ public:
     }
     void stream_stop() { m_running = false; }
 private:
-    HBITMAP BMPScreenshot() {
-
+    HBITMAP BMPScreenshot(float scale=1.0f) {
         HDC hScreenDC = GetDC(NULL);
-        HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
+        HDC hMemDC = CreateCompatibleDC(hScreenDC);
 
-        int width = GetSystemMetrics(SM_CXSCREEN);
-        int height = GetSystemMetrics(SM_CYSCREEN);
+        int fullW = GetDeviceCaps(hScreenDC, DESKTOPHORZRES);
+        int fullH = GetDeviceCaps(hScreenDC, DESKTOPVERTRES);
 
-        HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, width, height);
-        HBITMAP hOldBitmap = (HBITMAP)SelectObject(hMemoryDC, hBitmap);
+        int w = static_cast<int>(fullW * scale);
+        int h = static_cast<int>(fullH * scale);
 
-        BitBlt(hMemoryDC, 0, 0, width, height, hScreenDC, 0, 0, SRCCOPY);
+        HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, w, h);
+        HBITMAP hOldBitmap = (HBITMAP)SelectObject(hMemDC, hBitmap);
 
-        SelectObject(hMemoryDC, hOldBitmap);
+        if (scale != 1.0f) {
+            SetStretchBltMode(hMemDC, HALFTONE);
+            StretchBlt(hMemDC, 0, 0, w, h, hScreenDC, 0, 0, fullW, fullH, SRCCOPY);
+        }
+        else BitBlt(hMemDC, 0, 0, w, h, hScreenDC, 0, 0, SRCCOPY);
 
-        DeleteDC(hMemoryDC);
+        SelectObject(hMemDC, hOldBitmap);
+        DeleteDC(hMemDC);
         ReleaseDC(NULL, hScreenDC);
 
         return hBitmap;
@@ -145,6 +151,7 @@ private:
         IWICBitmapEncoder* encoder = nullptr;
         IWICBitmapFrameEncode* frame = nullptr;
         IStream* stream = nullptr;
+        IWICFormatConverter* converter = nullptr;
 
         // Create WIC factory
         HRESULT hr = CoCreateInstance(
