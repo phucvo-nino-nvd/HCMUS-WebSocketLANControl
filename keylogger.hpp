@@ -51,17 +51,17 @@ public:
     void run() {
         m_hook = SetWindowsHookEx(WH_KEYBOARD_LL, keyboard_proc, NULL, 0);
         MSG msg;
-        while (m_running && GetMessage(&msg, NULL, 0, 0)) {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
+        while (m_running) {
+            while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessage(&msg);
+            }
         }
+        m_ws->write(boost::asio::buffer("sended"));
+        m_running  = true;
     }
     void stop() {
         m_running = false; 
-        if (m_hook) {
-            UnhookWindowsHookEx(m_hook);
-            m_hook = nullptr;
-        }
     }
 };
 
