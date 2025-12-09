@@ -57,7 +57,6 @@ public:
                 DispatchMessage(&msg);
             }
         }
-        m_ws->write(boost::asio::buffer("sended"));
         m_running  = true;
     }
     void stop() {
