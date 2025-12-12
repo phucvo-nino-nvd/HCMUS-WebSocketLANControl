@@ -28,7 +28,34 @@ void File::upload_file(const std::vector<std::string>& args) {
     m_remaining_bytes = std::stoull(args[1]);
 }
 void File::download_file(const std::string& filepath) {
-    
+    std::ifstream ifs(filepath, std::ios::binary);
+    if (!ifs) return;
+
+    std::string filename =
+        std::filesystem::path(filepath).filename().string();
+
+    ifs.seekg(0, std::ios::end);
+    uint64_t filesize = ifs.tellg();
+    ifs.seekg(0, std::ios::beg);
+
+    uint32_t name_len = (uint32_t)filename.size();
+
+    std::vector<uint8_t> header(4 + 8 + name_len);
+    memcpy(header.data(), &name_len, 4);
+    memcpy(header.data() + 4, &filesize, 8);
+    memcpy(header.data() + 12, filename.data(), name_len);
+
+    m_server->send_binary(header.data(), header.size());
+        constexpr size_t CHUNK = 32 * 1024;
+    std::vector<uint8_t> buffer(CHUNK);
+
+    while (ifs) {
+        ifs.read((char*)buffer.data(), buffer.size());
+        size_t n = ifs.gcount();
+        if (n > 0) {
+            m_server->send_binary(buffer.data(), n);
+        }
+    }
 }
 void File::list_directory(const std::string& dirpath) {
     std::string output;

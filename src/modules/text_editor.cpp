@@ -73,12 +73,24 @@ void TextEditor::update_buffer(const boost::beast::flat_buffer& buffer) {
 
     key_pressed[vk] = (state == 1);
     if (state == 0) return; // Only process on KEYDOWN
-    
+
     // Ensure cursor is within bounds
     if (m_cury >= m_buffer.size()) m_buffer.resize(m_cury + 1);
     if (m_curx > m_buffer[m_cury].size()) m_curx = m_buffer[m_cury].size();
 
-    if (vk == VK_UP) {
+    if (is_selectall) {
+        // Select all text (move cursor to end)
+        m_cury = m_buffer.size() - 1;
+        m_curx = m_buffer[m_cury].size();
+        is_selectall = false;
+        if (vk == VK_DELETE || vk == VK_BACK) {
+            m_buffer.clear();
+            m_buffer.push_back("");
+            m_curx = 0;
+            m_cury = 0;
+        }
+    }
+    else if (vk == VK_UP) {
         if (m_cury > 0) {
             m_cury--;
             if (m_curx > m_buffer[m_cury].size()) m_curx = m_buffer[m_cury].size();
@@ -141,6 +153,37 @@ void TextEditor::update_buffer(const boost::beast::flat_buffer& buffer) {
     }
     else if ((key_pressed[VK_CONTROL] && vk == 'X') || vk == VK_ESCAPE) {
         m_running = false;
+    }
+    else if (key_pressed[VK_CONTROL] && vk == 'A') {
+        is_selectall = true;
+    }
+    else if (key_pressed[VK_CONTROL] && vk == 'V') {
+        // Paste from clipboard
+        if (OpenClipboard(nullptr)) {
+            HANDLE hData = GetClipboardData(CF_TEXT);
+            if (hData != nullptr) {
+                char* pszText = static_cast<char*>(GlobalLock(hData));
+                if (pszText != nullptr) {
+                    std::string clipText(pszText);
+                    GlobalUnlock(hData);
+
+                    // Insert clipboard text at cursor position
+                    for (char ch : clipText) {
+                        if (ch == '\n') {
+                            std::string new_line = m_buffer[m_cury].substr(m_curx);
+                            m_buffer[m_cury] = m_buffer[m_cury].substr(0, m_curx);
+                            m_buffer.insert(m_buffer.begin() + m_cury + 1, new_line);
+                            m_cury++;
+                            m_curx = 0;
+                        } else {
+                            m_buffer[m_cury].insert(m_curx, 1, ch);
+                            m_curx++;
+                        }
+                    }
+                }
+            }
+            CloseClipboard();
+        }
     }
     else {
         bool shift = key_pressed[VK_SHIFT];

@@ -17,6 +17,7 @@ class TextEditor : public IProcess {
 public:
     bool key_pressed[256] = { false };
     bool is_capslock = false;
+    bool is_selectall = false;
     bool m_running;
 public:
     TextEditor(Server* server);
