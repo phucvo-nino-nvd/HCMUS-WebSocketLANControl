@@ -13,6 +13,9 @@
 #include <wincodec.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <mftransform.h>
+#include <strmif.h>
+#include <codecapi.h>
 #include <vector>
 #include <iostream>
 #pragma comment(lib, "windowscodecs.lib")
@@ -51,6 +54,15 @@ public:
     UINT32 m_screenWidth = 0;
     UINT32 m_screenHeight = 0;
     bool m_dxgiInitialized = false;
+    
+    // H264 Encoder
+    IMFTransform* m_h264Encoder = nullptr;
+    UINT32 m_h264Width = 0;
+    UINT32 m_h264Height = 0;
+    UINT32 m_h264Fps = 30;
+    UINT32 m_h264Bitrate = 4000000;
+    LONGLONG m_h264Timestamp = 0;
+    bool m_h264Initialized = false;
 
     // Webcam
     Gdiplus::GdiplusStartupInput webcam_start;
@@ -67,7 +79,7 @@ public:
     void run(const std::string& sub_action, const std::vector<std::string>& args) override;
 
 private:
-    void screenshot();
+    void screenshot();           
     void webcamshot();
 
 private:
@@ -77,6 +89,15 @@ private:
     bool CaptureFrame(std::vector<uint8_t>& bgraData, UINT32& width, UINT32& height, UINT32& stride);
     bool ConvertBGRAtoJPEG(const uint8_t* bgraData, UINT32 width, UINT32 height, UINT32 stride,
                            std::vector<uint8_t>& jpegData, int quality);
+
+private:
+    // H264 encoder helpers
+    bool InitializeH264(UINT32 width, UINT32 height, UINT32 fps = 30, UINT32 bitrate = 4000000);
+    void CleanupH264();
+    bool EncodeFrameH264(const uint8_t* bgraData, UINT32 width, UINT32 height, UINT32 stride,
+                         std::vector<uint8_t>& h264Data);
+    void ConvertBGRAtoNV12(const uint8_t* bgra, UINT32 width, UINT32 height, UINT32 stride,
+                           std::vector<uint8_t>& nv12);
 
 private:
     // Webcam helpers

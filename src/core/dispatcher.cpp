@@ -85,8 +85,8 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
     auto it = m_processes.find(process_name);
 
     if (it != m_processes.end()) {
-        if (it->first == "file" && sub_action == "upload") m_type = TYPE::FILE_UPLOAD;
-        else if (it->first == "textedit" && sub_action == "live") m_type = TYPE::TEXTEDIT_LIVE;
+        if (it->first == "file" && sub_action == "upload")          m_type = TYPE::FILE_UPLOAD;
+        else if (it->first == "textedit" && sub_action == "live")   m_type = TYPE::TEXTEDIT_LIVE;
         it->second->run(sub_action, args);
     }
 }
