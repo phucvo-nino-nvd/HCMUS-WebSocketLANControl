@@ -1,0 +1,81 @@
+#include "core/dispatcher.hpp"
+#include "core/server.hpp"
+
+Dispatcher::Dispatcher(Server* server) : m_server(server) {
+    m_processes["keylog"]       = std::make_unique<KeyLogger>(m_server);
+    m_processes["power"]        = std::make_unique<Power>(m_server);
+    m_processes["stream"]       = std::make_unique<Stream>(m_server);
+    m_processes["wifi"]         = std::make_unique<WifiScanner>(m_server);
+    m_processes["sysinfo"]      = std::make_unique<SystemInfo>(m_server);
+    m_processes["process"]      = std::make_unique<Process>(m_server);
+    m_processes["file"]         = std::make_unique<File>(m_server);
+    m_processes["textedit"]     = std::make_unique<TextEditor>(m_server);
+}
+Dispatcher::~Dispatcher() {}
+
+void Dispatcher::handle_cmd(const std::string& cmd_str) {
+    // Simple command parsing: "keylog start" or "keylog stop"
+    std::istringstream ss(cmd_str);
+    Command cmd;
+
+    ss >> cmd.process_name;
+    ss >> cmd.action;
+    ss >> cmd.sub_action;
+
+    std::string arg;
+    while (ss >> arg) cmd.args.push_back(arg);
+    
+    // Debug output
+    std::cout << "Received command: Process='" << cmd.process_name 
+              << "' Action='" << cmd.action 
+              << "' SubAction='" << cmd.sub_action;
+    if (!cmd.args.empty()) {
+        std::cout << "' Args=[";
+        for (const auto& a : cmd.args) std::cout << a << " ";
+        std::cout << "]";
+    }
+    std::cout << std::endl;
+
+    
+    if (cmd.action == "start")      start(cmd.process_name, cmd.sub_action, cmd.args);
+    else if (cmd.action == "stop")  stop(cmd.process_name, cmd.sub_action, cmd.args);
+    else if (cmd.action == "run")   run(cmd.process_name, cmd.sub_action, cmd.args);
+}
+void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
+    if (m_type == TYPE::FILE_UPLOAD) {
+        auto* file = static_cast<File*>(m_processes["file"].get());
+        file->load_file(buffer);
+        if (file->get_remaining_bytes() == 0) {
+            m_type = TYPE::NONE;
+            m_server->send_text((uint8_t*)"File upload completed\n", 22);
+        }
+    }
+}
+void Dispatcher::start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto it = m_processes.find(process_name);
+    if (it != m_processes.end()) {
+        m_threads[process_name] = std::thread([process = it->second.get(), sub_action, args]() {
+            process->start(sub_action, args);
+        });
+    }
+}
+void Dispatcher::stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto it = m_processes.find(process_name);
+    if (it != m_processes.end()) {
+        it->second->stop(sub_action, args);
+
+        auto thread_it = m_threads.find(process_name);
+        if (thread_it != m_threads.end() && thread_it->second.joinable()) {
+            thread_it->second.join();
+            m_threads.erase(thread_it);
+        }
+    }
+}
+void Dispatcher::run(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto it = m_processes.find(process_name);
+
+    if (it != m_processes.end()) {
+        if (it->first == "file" && sub_action == "upload") m_type = TYPE::FILE_UPLOAD;
+        it->second->run(sub_action, args);
+    }
+}

