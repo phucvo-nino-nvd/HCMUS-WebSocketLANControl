@@ -29,6 +29,7 @@ class Server; // Forward declaration
 class Dispatcher {
     enum class TYPE {
         FILE_UPLOAD,
+        TEXTEDIT_LIVE,
         NONE
     };
     Server* m_server;

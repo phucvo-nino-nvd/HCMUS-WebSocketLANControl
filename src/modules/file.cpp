@@ -56,15 +56,7 @@ void File::delete_file(const std::string& filepath) {
     }
 }
 
-void File::append_file(const std::string& filepath, std::vector<std::string>& buffer) {
-    std::ofstream ofs(filepath, std::ios::app);
-    if (!ofs) return;
-
-    for (const auto& line : buffer) {
-        ofs << line << "\n";
-    }
-    ofs.close();
-}
+// file upload helper
 void File::load_file(const boost::beast::flat_buffer& buffer) {
     if (!m_ofs.is_open()) return;
 
@@ -74,6 +66,7 @@ void File::load_file(const boost::beast::flat_buffer& buffer) {
 
     if (m_remaining_bytes == 0) m_ofs.close();
 }
+// file upload helper
 size_t File::get_remaining_bytes() {
     return m_remaining_bytes;
 }

@@ -10,7 +10,7 @@ class File : public IProcess {
     Server* m_server;
 
     size_t m_remaining_bytes;
-    std::ofstream m_ofs; // For file upload
+    std::ofstream m_ofs; // For file upload to close later
 public:
     File(Server* server);
     ~File();
@@ -22,11 +22,10 @@ private:
     void upload_file(const std::vector<std::string>& args);
     void download_file(const std::string& filepath);
     void list_directory(const std::string& dirpath);
-public:
+private:
     void create_file(const std::string& filepath);
     void delete_file(const std::string& filepath);
 public:
-    void append_file(const std::string& filepath, std::vector<std::string>& buffer);
     void load_file(const boost::beast::flat_buffer& buffer);
     size_t get_remaining_bytes();
 };

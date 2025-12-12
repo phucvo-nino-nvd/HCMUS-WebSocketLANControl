@@ -1,32 +1,26 @@
 #include "modules/text_editor.hpp"
 #include "core/server.hpp"
-#include "modules/file.hpp"
 
 TextEditor::TextEditor(Server* server)
-    : m_server(server), m_fileprocess(new File(server)),
-      m_running(false), m_curx(0), m_cury(0), is_capslock(false) {}
-TextEditor::~TextEditor() {
-    delete m_fileprocess;
-}
+    : m_server(server), m_running(false), m_curx(0), m_cury(0), is_capslock(false) {}
+TextEditor::~TextEditor() {}
 
-void TextEditor::start(const std::string& sub_action, const std::vector<std::string>& args) {
-    std::string m_filepath = sub_action;
-    m_running = true;
-
-    // Load file content into buffer
-    m_fileprocess->create_file(m_filepath); // Ensure file exists
-    
-    boost::beast::flat_buffer buffer;
-
-    // while (m_running) {
-
-        
-    // }
-}
+void TextEditor::start(const std::string& sub_action, const std::vector<std::string>& args) {}
 void TextEditor::stop(const std::string& sub_action, const std::vector<std::string>& args) {
     m_running = false;
 }
-void TextEditor::run(const std::string& sub_action, const std::vector<std::string>& args) {}
+void TextEditor::run(const std::string& sub_action, const std::vector<std::string>& args) {
+    if (sub_action == "live") {
+        if (args.size() < 1) return;
+        m_filepath = args[0];
+
+        m_buffer.clear();
+        m_buffer.push_back("");
+        m_curx = 0;
+        m_cury = 0;
+        m_running = true;
+    }
+}
 
 // ------------------------------- PRIVATE METHODS --------------------------------
 
@@ -63,9 +57,23 @@ char TextEditor::resolve_key(int vk, bool shift) {
         default: return 0;
     }
 }
-void TextEditor::update_buffer(const std::string& cmd) {
-    int vk = std::stoi(cmd);
+void TextEditor::stream_write() {
+    std::ofstream out(m_filepath, std::ios::trunc);
+    if (!out.is_open()) return;
+    
+    for (size_t i = 0; i < m_buffer.size(); i++) {
+        out << m_buffer[i];
+        if (i < m_buffer.size() - 1) out << '\n';
+    }
+}
+void TextEditor::update_buffer(const boost::beast::flat_buffer& buffer) {
+    const uint8_t* data = static_cast<const uint8_t*>(buffer.data().data());
+    uint8_t state = data[0]; // 0 = KEYUP, 1 = KEYDOWN
+    uint32_t vk = *(reinterpret_cast<const uint32_t*>(data + 1));
 
+    key_pressed[vk] = (state == 1);
+    if (state == 0) return; // Only process on KEYDOWN
+    
     // Ensure cursor is within bounds
     if (m_cury >= m_buffer.size()) m_buffer.resize(m_cury + 1);
     if (m_curx > m_buffer[m_cury].size()) m_curx = m_buffer[m_cury].size();
@@ -142,15 +150,8 @@ void TextEditor::update_buffer(const std::string& cmd) {
             m_curx++;
         }
     }
+    stream_write();
 }
-
-void TextEditor::stream_write() {
-    m_fileprocess->append_file(m_filepath, m_buffer);
-}
-int TextEditor::execute_cmd(const std::string& sub_action, const std::vector<std::string>& args) {
-    int vk = 0;
-    if (sub_action == "KEYDOWN")    vk = std::stoi(args[0]);
-    else if (sub_action == "KEYUP") vk = std::stoi(args[0]);
-
-    return vk;
+bool TextEditor::is_running() {
+    return m_running;
 }

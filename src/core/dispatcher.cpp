@@ -45,9 +45,19 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
     if (m_type == TYPE::FILE_UPLOAD) {
         auto* file = static_cast<File*>(m_processes["file"].get());
         file->load_file(buffer);
+        
         if (file->get_remaining_bytes() == 0) {
             m_type = TYPE::NONE;
             m_server->send_text((uint8_t*)"File upload completed\n", 22);
+        }
+    }
+    else if (m_type == TYPE::TEXTEDIT_LIVE) {
+        auto* textedit = static_cast<TextEditor*>(m_processes["textedit"].get());
+        textedit->update_buffer(buffer);
+
+        if (!textedit->is_running()) {
+            m_type = TYPE::NONE;
+            m_server->send_text((uint8_t*)"Text editor live session ended\n", 31);
         }
     }
 }
@@ -76,6 +86,7 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
 
     if (it != m_processes.end()) {
         if (it->first == "file" && sub_action == "upload") m_type = TYPE::FILE_UPLOAD;
+        else if (it->first == "textedit" && sub_action == "live") m_type = TYPE::TEXTEDIT_LIVE;
         it->second->run(sub_action, args);
     }
 }
