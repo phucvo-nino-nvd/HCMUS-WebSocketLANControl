@@ -4,16 +4,7 @@
 Process::Process(Session* session) : m_session(session) {}
 Process::~Process() {}
 
-void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {
-    if (sub_action == "start") {
-        if (args.empty()) return;
-        start_process(args[0]);
-    }
-    else if (sub_action == "stop") {
-        if (args.empty()) return;
-        stop_process(args[0]);
-    }
-}
+void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {}
 void Process::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
 void Process::run(const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action == "list") {
@@ -21,6 +12,14 @@ void Process::run(const std::string& sub_action, const std::vector<std::string>&
 
         if (args[0] == "apps")              list_applications();
         else if (args[0] == "processes")    list_processes();
+    } 
+    else if (sub_action == "start") {
+        if (args.empty()) return;
+        start_process(args[0]);
+    }
+    else if (sub_action == "stop") {
+        if (args.empty()) return;
+        stop_process(args[0]);
     }
 }
 

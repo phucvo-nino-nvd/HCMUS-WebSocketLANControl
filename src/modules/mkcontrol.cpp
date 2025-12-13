@@ -7,19 +7,12 @@ MKControl::~MKControl() {}
 
 void MKControl::start(const std::string& sub_action, const std::vector<std::string>& args) {}
 void MKControl::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
-void MKControl::run(const std::string& sub_action, const std::vector<std::string>& args) {
-    // if (sub_action == "focus" && !args.empty()) {
-    //     m_targetFilePath = args[0];
-    //     FocusWindowByFilePath(m_targetFilePath);
-    //     if (m_targetWindow) {
-    //         m_server->send_text((uint8_t*)"Window focused successfully\n", 27);
-    //     } else {
-    //         m_server->send_text((uint8_t*)"Failed to find window to focus\n", 30);
-    //     }
-    // }
-}
+void MKControl::run(const std::string& sub_action, const std::vector<std::string>& args) {}
+
 bool MKControl::is_attached = false;
+
 // -------------------------------- PRIVATE METHODS --------------------------------
+
 void MKControl::HandleInputEvent(const uint8_t* data, size_t size) {
     if (size < 1) return;
     if (!is_attached) {
@@ -163,7 +156,6 @@ bool MKControl::AttachToInputDesktop() {
     }
     return true;
 }
-
 void MKControl::DetachFromInputDesktop() {
     if (hDesk) {
         CloseDesktop(hDesk);
@@ -173,71 +165,4 @@ void MKControl::DetachFromInputDesktop() {
         CloseWindowStation(hWinSta);
         hWinSta = nullptr;
     }
-}
-
-// -------------------------------- WINDOW FOCUS --------------------------------
-struct EnumWindowsData {
-    std::string targetName;
-    HWND foundWindow;
-};
-
-static BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
-    EnumWindowsData* data = reinterpret_cast<EnumWindowsData*>(lParam);
-    
-    // Skip invisible windows
-    if (!IsWindowVisible(hwnd)) return TRUE;
-    
-    // Get window title
-    char title[512];
-    if (GetWindowTextA(hwnd, title, sizeof(title)) == 0) return TRUE;
-    
-    std::string titleStr(title);
-    
-    // Check if title contains target filename (case-insensitive)
-    std::string titleLower = titleStr;
-    std::string targetLower = data->targetName;
-    std::transform(titleLower.begin(), titleLower.end(), titleLower.begin(), ::tolower);
-    std::transform(targetLower.begin(), targetLower.end(), targetLower.begin(), ::tolower);
-    
-    if (titleLower.find(targetLower) != std::string::npos) {
-        data->foundWindow = hwnd;
-        return FALSE;  // Stop enumeration
-    }
-    
-    return TRUE;  // Continue
-}
-
-HWND MKControl::FindWindowByFilePath(const std::string& filePath) {
-    // Extract filename from path
-    std::string filename = filePath;
-    size_t pos = filePath.find_last_of("\\/");
-    if (pos != std::string::npos) {
-        filename = filePath.substr(pos + 1);
-    }
-    
-    EnumWindowsData data;
-    data.targetName = filename;
-    data.foundWindow = nullptr;
-    
-    EnumWindows(EnumWindowsProc, reinterpret_cast<LPARAM>(&data));
-    
-    return data.foundWindow;
-}
-
-bool MKControl::FocusWindowByFilePath(const std::string& filePath) {
-    // Use cached window if valid
-    if (m_targetWindow && IsWindow(m_targetWindow)) {
-        SetForegroundWindow(m_targetWindow);
-        return true;
-    }
-    
-    // Find window by filepath
-    HWND hwnd = FindWindowByFilePath(filePath);
-    if (hwnd) {
-        m_targetWindow = hwnd;
-        SetForegroundWindow(hwnd);
-        return true;
-    }
-    
-    return false;
 }

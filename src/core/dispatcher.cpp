@@ -38,7 +38,7 @@ void Dispatcher::handle_cmd(const std::string& cmd_str) {
         std::cout << "' Args=[";
         for (const auto& a : cmd.args) std::cout << a << " ";
         std::cout << "]";
-    }
+    } else std::cout << "'";
     std::cout << std::endl;
 
     

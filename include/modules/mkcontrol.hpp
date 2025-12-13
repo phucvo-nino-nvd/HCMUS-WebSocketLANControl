@@ -49,8 +49,4 @@ public:
 private:
     bool AttachToInputDesktop();
     void DetachFromInputDesktop();
-    
-    // Window focus by filepath
-    HWND FindWindowByFilePath(const std::string& filePath);
-    bool FocusWindowByFilePath(const std::string& filePath);
 };

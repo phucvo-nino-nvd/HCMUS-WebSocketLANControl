@@ -2,6 +2,6 @@
 
 int main() {
     Server server(8080);
-    server.run();  // Server chạy mãi mãi, hỗ trợ nhiều client
+    server.run();
     return 0;
 }

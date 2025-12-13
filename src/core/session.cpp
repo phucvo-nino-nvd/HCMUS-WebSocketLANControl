@@ -37,16 +37,27 @@ void Session::read() {
     m_ws->async_read(m_buffer,
         [self](boost::system::error_code ec, std::size_t bytes_transferred) {
             if (!ec) {
-                if (self->m_ws->got_text()) {
-                    std::string msg = boost::beast::buffers_to_string(self->m_buffer.data());
-                    std::cout << "Client [" << self->m_id << "] received: " << msg << std::endl;
-                    self->m_dispatcher->handle_cmd(msg);
-                } else {
-                    self->m_dispatcher->handle_binary(self->m_buffer);
-                }
+                try {
+                    if (self->m_ws->got_text()) {
+                        std::string msg = boost::beast::buffers_to_string(self->m_buffer.data());
+                        std::cout << "Client [" << self->m_id << "] received: " << msg << std::endl;
+                        self->m_dispatcher->handle_cmd(msg);
+                    } else {
+                        self->m_dispatcher->handle_binary(self->m_buffer);
+                    }
 
-                self->m_buffer.consume(bytes_transferred);
-                self->read();
+                    self->m_buffer.consume(bytes_transferred);
+                    self->read();
+                } catch (const std::exception& e) {
+                    std::cerr << "Client [" << self->m_id << "] error processing message: " << e.what() << std::endl;
+                    // Continue reading despite error
+                    self->m_buffer.consume(bytes_transferred);
+                    self->read();
+                } catch (...) {
+                    std::cerr << "Client [" << self->m_id << "] unknown error processing message" << std::endl;
+                    self->m_buffer.consume(bytes_transferred);
+                    self->read();
+                }
             } else {
                 // Client disconnected or error occurred
                 std::cout << "Client [" << self->m_id << "] disconnected: " << ec.message() << std::endl;
