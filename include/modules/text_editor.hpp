@@ -7,9 +7,9 @@
 
 #include "common/iprocess.hpp"
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class TextEditor : public IProcess {
-    Server* m_server;
+    Session* m_session;
     std::vector<std::string> m_buffer;
     std::string m_filepath;
     
@@ -20,7 +20,7 @@ public:
     bool is_selectall = false;
     bool m_running;
 public:
-    TextEditor(Server* server);
+    TextEditor(Session* session);
     ~TextEditor();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

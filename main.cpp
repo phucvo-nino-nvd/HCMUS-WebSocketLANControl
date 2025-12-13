@@ -2,7 +2,6 @@
 
 int main() {
     Server server(8080);
-    server.start();
-    server.run();
-    server.block();
+    server.run();  // Server chạy mãi mãi, hỗ trợ nhiều client
+    return 0;
 }

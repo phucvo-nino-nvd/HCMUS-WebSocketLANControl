@@ -1,7 +1,7 @@
 #include "modules/wifi_scanner.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 
-WifiScanner::WifiScanner(Server* server) : m_server(server) {}
+WifiScanner::WifiScanner(Session* session) : m_session(session) {}
 WifiScanner::~WifiScanner() {}
 
 void WifiScanner::start(const std::string& sub_action, const std::vector<std::string>& args) {}
@@ -15,7 +15,7 @@ void WifiScanner::run(const std::string& sub_action, const std::vector<std::stri
         for (const auto& profile : profiles) {
             result += profile + "\n";
         }
-        m_server->send_text((uint8_t*)result.c_str(), result.size());
+        m_session->send_text((uint8_t*)result.c_str(), result.size());
     }
     else if (sub_action == "passall") {
         auto profiles = get_all_profiles();
@@ -24,13 +24,13 @@ void WifiScanner::run(const std::string& sub_action, const std::vector<std::stri
             std::string password = get_wifi_password(profile);
             result += "Profile: " + profile + " | Password: " + password + "\n";
         }
-        m_server->send_text((uint8_t*)result.c_str(), result.size());
+        m_session->send_text((uint8_t*)result.c_str(), result.size());
     }
     else if (sub_action == "pass" && args.size()) {
         std::string profile = args[0];
         std::string password = get_wifi_password(profile);
         std::string result = "Profile: " + profile + " | Password: " + password + "\n";
-        m_server->send_text((uint8_t*)result.c_str(), result.size());
+        m_session->send_text((uint8_t*)result.c_str(), result.size());
     }
 }
 

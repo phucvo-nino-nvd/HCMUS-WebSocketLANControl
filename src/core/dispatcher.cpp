@@ -1,19 +1,22 @@
 #include "core/dispatcher.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 #include <iostream>
 
-Dispatcher::Dispatcher(Server* server) : m_server(server) {
-    m_processes["keylog"]       = std::make_unique<KeyLogger>(m_server);
-    m_processes["power"]        = std::make_unique<Power>(m_server);
-    m_processes["stream"]       = std::make_unique<Stream>(m_server);
-    m_processes["wifi"]         = std::make_unique<WifiScanner>(m_server);
-    m_processes["sysinfo"]      = std::make_unique<SystemInfo>(m_server);
-    m_processes["process"]      = std::make_unique<Process>(m_server);
-    m_processes["file"]         = std::make_unique<File>(m_server);
-    m_processes["textedit"]     = std::make_unique<TextEditor>(m_server);
-    m_processes["mkcontrol"]    = std::make_unique<MKControl>(m_server);
+Dispatcher::Dispatcher(Session* session) : m_session(session), m_type(TYPE::NONE) {
+    m_processes["keylog"]       = std::make_unique<KeyLogger>(m_session);
+    m_processes["power"]        = std::make_unique<Power>(m_session);
+    m_processes["stream"]       = std::make_unique<Stream>(m_session);
+    m_processes["wifi"]         = std::make_unique<WifiScanner>(m_session);
+    m_processes["sysinfo"]      = std::make_unique<SystemInfo>(m_session);
+    m_processes["process"]      = std::make_unique<Process>(m_session);
+    m_processes["file"]         = std::make_unique<File>(m_session);
+    m_processes["textedit"]     = std::make_unique<TextEditor>(m_session);
+    m_processes["mkcontrol"]    = std::make_unique<MKControl>(m_session);
 }
-Dispatcher::~Dispatcher() {}
+
+Dispatcher::~Dispatcher() {
+    cleanup();
+}
 
 void Dispatcher::handle_cmd(const std::string& cmd_str) {
     // Simple command parsing: "keylog start" or "keylog stop"
@@ -50,7 +53,7 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
         
         if (file->get_remaining_bytes() == 0) {
             m_type = TYPE::NONE;
-            m_server->send_text((uint8_t*)"File upload completed\n", 22);
+            m_session->send_text((uint8_t*)"File upload completed\n", 22);
         }
     }
     else if (m_type == TYPE::TEXTEDIT_LIVE) {
@@ -59,7 +62,7 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
 
         if (!textedit->is_running()) {
             m_type = TYPE::NONE;
-            m_server->send_text((uint8_t*)"Text editor live session ended\n", 31);
+            m_session->send_text((uint8_t*)"Text editor live session ended\n", 31);
         }
     }
     else if (m_type == TYPE::MKCONTROL) {
@@ -72,7 +75,10 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
 }
 void Dispatcher::start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
     auto it = m_processes.find(process_name);
+
     if (it != m_processes.end()) {
+        if (it->first == "mkcontrol") m_type = TYPE::MKCONTROL;
+        
         m_threads[process_name] = std::thread([process = it->second.get(), sub_action, args]() {
             process->start(sub_action, args);
         });
@@ -81,6 +87,8 @@ void Dispatcher::start(const std::string& process_name, const std::string& sub_a
 void Dispatcher::stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
     auto it = m_processes.find(process_name);
     if (it != m_processes.end()) {
+        if (it->first == "mkcontrol") m_type = TYPE::NONE;
+
         it->second->stop(sub_action, args);
 
         auto thread_it = m_threads.find(process_name);
@@ -96,7 +104,25 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
     if (it != m_processes.end()) {
         if (it->first == "file" && sub_action == "upload")          m_type = TYPE::FILE_UPLOAD;
         else if (it->first == "textedit" && sub_action == "live")   m_type = TYPE::TEXTEDIT_LIVE;
-        else if (it->first == "mkcontrol" && sub_action == "focus") m_type = TYPE::MKCONTROL;
         it->second->run(sub_action, args);
     }
+}
+void Dispatcher::cleanup() {
+    // Stop all processes 
+    for (auto& [name, process] : m_processes) {
+        if (process) {
+            process->stop("", {});
+        }
+    }
+    
+    // Join all threads
+    for (auto& [name, thread] : m_threads) {
+        if (thread.joinable()) {
+            thread.join();
+        }
+    }
+    m_threads.clear();
+    m_processes.clear();
+    
+    std::cout << "Dispatcher cleaned up all processes and threads." << std::endl;
 }

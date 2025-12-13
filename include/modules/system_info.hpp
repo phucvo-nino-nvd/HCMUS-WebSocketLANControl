@@ -8,11 +8,11 @@
 
 #include "common/iprocess.hpp"
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class SystemInfo : public IProcess {
-    Server* m_server;
+    Session* m_session;
 public:
-    SystemInfo(Server* server);
+    SystemInfo(Session* session);
     ~SystemInfo();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

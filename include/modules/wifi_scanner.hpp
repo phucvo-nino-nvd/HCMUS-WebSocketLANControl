@@ -4,11 +4,11 @@
 
 #include "common/iprocess.hpp"
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class WifiScanner : public IProcess {
-    Server* m_server;
+    Session* m_session;
 public:
-    WifiScanner(Server* server);
+    WifiScanner(Session* session);
     ~WifiScanner();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

@@ -1,10 +1,19 @@
 #include "modules/process.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 
-Process::Process(Server* server) : m_server(server) {}
+Process::Process(Session* session) : m_session(session) {}
 Process::~Process() {}
 
-void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {}
+void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {
+    if (sub_action == "start") {
+        if (args.empty()) return;
+        start_process(args[0]);
+    }
+    else if (sub_action == "stop") {
+        if (args.empty()) return;
+        stop_process(args[0]);
+    }
+}
 void Process::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
 void Process::run(const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action == "list") {
@@ -12,14 +21,6 @@ void Process::run(const std::string& sub_action, const std::vector<std::string>&
 
         if (args[0] == "apps")              list_applications();
         else if (args[0] == "processes")    list_processes();
-    }
-    else if (sub_action == "start") {
-        if (args.empty()) return;
-        start_process(args[0]);
-    }
-    else if (sub_action == "stop") {
-        if (args.empty()) return;
-        stop_process(args[0]);
     }
 }
 
@@ -43,7 +44,7 @@ void Process::list_processes() {
         ok = Process32Next(hSnapshot, &pe);
     }
 
-    m_server->send_text((uint8_t*)output.c_str(), output.size());
+    m_session->send_text((uint8_t*)output.c_str(), output.size());
     CloseHandle(hSnapshot);
 }
 void Process::list_applications() {
@@ -52,7 +53,7 @@ void Process::list_applications() {
 
     if (out.empty()) out = "No applications found\n";
 
-    m_server->send_text((uint8_t*)out.c_str(), out.size());
+    m_session->send_text((uint8_t*)out.c_str(), out.size());
 }
 void Process::start_process(const std::string& process_name) {
     std::string exe = process_name;

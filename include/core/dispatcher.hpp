@@ -26,7 +26,7 @@ struct Command {
     std::vector<std::string> args;
 };
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class Dispatcher {
     enum class TYPE {
         FILE_UPLOAD,
@@ -35,18 +35,20 @@ class Dispatcher {
         NONE
     };
 private:
-    Server* m_server;
+    Session* m_session;
     TYPE m_type;
 public:
     std::unordered_map<std::string, std::unique_ptr<IProcess>> m_processes;
     std::unordered_map<std::string, std::thread> m_threads;
 public:
-    Dispatcher(Server* server);
+    Dispatcher(Session* session);
     ~Dispatcher();
 public:
     void handle_cmd(const std::string& cmd_str);
     void handle_binary(const boost::beast::flat_buffer& buffer);
+public:
     void start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args={});
     void stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args={});
     void run(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args={});
+    void cleanup();
 };

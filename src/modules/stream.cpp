@@ -1,9 +1,9 @@
 #include "modules/stream.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 #include <algorithm>
 
-Stream::Stream(Server* server) 
-    : m_server(server), m_running(false), pSource(nullptr), pReader(nullptr),
+Stream::Stream(Session* session) 
+    : m_session(session), m_running(false), pSource(nullptr), pReader(nullptr),
       m_device(nullptr), m_ctx(nullptr), m_dupl(nullptr), m_stagingTex(nullptr),
       m_screenWidth(0), m_screenHeight(0), m_dxgiInitialized(false),
       m_h264Encoder(nullptr), m_h264Width(0), m_h264Height(0), m_h264Fps(30),
@@ -26,7 +26,7 @@ void Stream::start(const std::string& sub_action, const std::vector<std::string>
     if (sub_action == "webcam") {
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            m_server->send_text((uint8_t*)("Webcam activation failed"), 24);
+            m_session->send_text((uint8_t*)("Webcam activation failed"), 24);
             return;
         }
     }
@@ -55,7 +55,7 @@ void Stream::run(const std::string& sub_action, const std::vector<std::string>& 
     else if (sub_action == "webcamshot") {
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            m_server->send_text((uint8_t*)("Webcam activation failed"), 24);
+            m_session->send_text((uint8_t*)("Webcam activation failed"), 24);
             return;
         }
         webcamshot();
@@ -93,8 +93,8 @@ void Stream::screenshot() {
         return;
     }
     
-    if (m_server && !h264Data.empty()) {
-        m_server->send_binary(h264Data.data(), h264Data.size());
+    if (m_session && !h264Data.empty()) {
+        m_session->send_binary(h264Data.data(), h264Data.size());
     }
 }
 bool Stream::InitializeDXGI() {
@@ -604,7 +604,7 @@ void Stream::webcamshot() {
             UINT32 stride = width * 4;
             std::vector<uint8_t> h264Data;
             if (EncodeFrameH264(pData, width, height, stride, h264Data) && !h264Data.empty()) {
-                m_server->send_binary(h264Data.data(), h264Data.size());
+                m_session->send_binary(h264Data.data(), h264Data.size());
             }
 
             pBuffer->Unlock();

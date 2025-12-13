@@ -1,7 +1,7 @@
 #include "modules/file.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 
-File::File(Server* server) : m_server(server) {}
+File::File(Session* session) : m_session(session) {}
 File::~File() {}
 
 void File::start(const std::string& sub_action, const std::vector<std::string>& args) {}
@@ -45,7 +45,7 @@ void File::download_file(const std::string& filepath) {
     memcpy(header.data() + 4, &filesize, 8);
     memcpy(header.data() + 12, filename.data(), name_len);
 
-    m_server->send_binary(header.data(), header.size());
+    m_session->send_binary(header.data(), header.size());
         constexpr size_t CHUNK = 32 * 1024;
     std::vector<uint8_t> buffer(CHUNK);
 
@@ -53,7 +53,7 @@ void File::download_file(const std::string& filepath) {
         ifs.read((char*)buffer.data(), buffer.size());
         size_t n = ifs.gcount();
         if (n > 0) {
-            m_server->send_binary(buffer.data(), n);
+            m_session->send_binary(buffer.data(), n);
         }
     }
 }
@@ -63,7 +63,7 @@ void File::list_directory(const std::string& dirpath) {
         output += entry.path().string();
         output += (entry.is_directory() ? " [DIR]\n" : " [FILE]\n");
     }
-    m_server->send_text((uint8_t*)output.c_str(), output.size());
+    m_session->send_text((uint8_t*)output.c_str(), output.size());
 }
 
 void File::create_file(const std::string& filepath) {
@@ -71,15 +71,15 @@ void File::create_file(const std::string& filepath) {
     if (ofs) ofs.close();
     
     std::string msg = "File created: " + filepath + "\n";
-    m_server->send_text((uint8_t*)msg.c_str(), msg.size());
+    m_session->send_text((uint8_t*)msg.c_str(), msg.size());
 }
 void File::delete_file(const std::string& filepath) {
     if (std::remove(filepath.c_str()) == 0) {
         std::string msg = "File deleted: " + filepath + "\n";
-        m_server->send_text((uint8_t*)msg.c_str(), msg.size());
+        m_session->send_text((uint8_t*)msg.c_str(), msg.size());
     } else {
         std::string msg = "Failed to delete file: " + filepath + "\n";
-        m_server->send_text((uint8_t*)msg.c_str(), msg.size());
+        m_session->send_text((uint8_t*)msg.c_str(), msg.size());
     }
 }
 

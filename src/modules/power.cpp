@@ -1,6 +1,6 @@
 #include "modules/power.hpp"
 
-Power::Power(Server* server) : m_server(server) {}
+Power::Power(Session* session) : m_session(session) {}
 Power::~Power() {}
 
 void Power::start(const std::string& sub_action, const std::vector<std::string>& args) {}

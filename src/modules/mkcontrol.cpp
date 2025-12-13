@@ -1,8 +1,8 @@
 #include "modules/mkcontrol.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 #include <iostream>
 
-MKControl::MKControl(Server* server) : m_server(server) {}
+MKControl::MKControl(Session* session) : m_session(session) {}
 MKControl::~MKControl() {}
 
 void MKControl::start(const std::string& sub_action, const std::vector<std::string>& args) {}
@@ -18,11 +18,17 @@ void MKControl::run(const std::string& sub_action, const std::vector<std::string
     //     }
     // }
 }
-
+bool MKControl::is_attached = false;
 // -------------------------------- PRIVATE METHODS --------------------------------
 void MKControl::HandleInputEvent(const uint8_t* data, size_t size) {
     if (size < 1) return;
-    
+    if (!is_attached) {
+        is_attached = AttachToInputDesktop();
+        if (!is_attached) {
+            std::cerr << "Failed to attach to input desktop" << std::endl;
+            return;
+        }
+    }
     uint8_t eventType = data[0];
     
     switch (eventType) {
@@ -105,7 +111,7 @@ void MKControl::HandleMouseEvent(const uint8_t* data, size_t size) {
     }
     
     SendInput(1, &input, sizeof(INPUT));
-    // std::cout << "Mouse event sent: type=" << (int)eventType << std::endl;
+    std::cout << "Mouse event sent: type=" << (int)eventType << std::endl;
 }
 void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
     // Format: [type(1)] [keyCode(4)] = 5 bytes
@@ -123,6 +129,50 @@ void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
     }
     
     SendInput(1, &input, sizeof(INPUT));
+}
+
+bool MKControl::AttachToInputDesktop() {
+    if (!hWinSta) {
+        hWinSta = OpenWindowStationA("Winsta0", FALSE, READ_CONTROL | WRITE_DAC);
+        if (!hWinSta) {
+            hWinSta = OpenWindowStationW(L"WinSta0", FALSE, 
+                WINSTA_ACCESSCLIPBOARD | WINSTA_ACCESSGLOBALATOMS |
+                WINSTA_CREATEDESKTOP | WINSTA_ENUMDESKTOPS |
+                WINSTA_ENUMERATE | WINSTA_EXITWINDOWS |
+                WINSTA_READATTRIBUTES | WINSTA_READSCREEN |
+                WINSTA_WRITEATTRIBUTES);
+        }
+        if (!hWinSta) {
+            std::cerr << "Failed to open window station" << std::endl;
+            return false;
+        }
+        SetProcessWindowStation(hWinSta);
+    }
+
+    hDesk = OpenInputDesktop(0, FALSE, GENERIC_ALL);
+    if (!hDesk) hDesk = OpenDesktopW(L"Default", 0, FALSE, GENERIC_ALL);
+    if (!hDesk) {
+        std::cerr << "Failed to open input desktop" << std::endl;
+        return false;
+    }
+    if (!SetThreadDesktop(hDesk)) {
+        std::cerr << "Failed to set thread desktop" << std::endl;
+        CloseDesktop(hDesk);
+        hDesk = nullptr;
+        return false;
+    }
+    return true;
+}
+
+void MKControl::DetachFromInputDesktop() {
+    if (hDesk) {
+        CloseDesktop(hDesk);
+        hDesk = nullptr;
+    }
+    if (hWinSta) {
+        CloseWindowStation(hWinSta);
+        hWinSta = nullptr;
+    }
 }
 
 // -------------------------------- WINDOW FOCUS --------------------------------

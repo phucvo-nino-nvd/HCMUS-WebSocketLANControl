@@ -3,10 +3,12 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <cstdint>
+#include <wtsapi32.h>
+#pragma comment(lib, "wtsapi32.lib")
 
 #include "common/iprocess.hpp"
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class MKControl : public IProcess {
 public:
     enum EVENT_TYPE : uint8_t {
@@ -23,11 +25,15 @@ public:
         MIDDLE = 3
     };
 private:
-    Server* m_server;
+    Session* m_session;
     HWND m_targetWindow{nullptr};
     std::string m_targetFilePath;
+
+    HWINSTA hWinSta{nullptr};
+    HDESK hDesk{nullptr};
+    static bool is_attached;
 public:
-    MKControl(Server* server);
+    MKControl(Session* session);
     ~MKControl();
     
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;
@@ -37,9 +43,12 @@ public:
     // Public for binary input handling
     void HandleInputEvent(const uint8_t* data, size_t size);
 
-private:
     void HandleMouseEvent(const uint8_t* data, size_t size);
     void HandleKeyboardEvent(const uint8_t* data, size_t size);
+    
+private:
+    bool AttachToInputDesktop();
+    void DetachFromInputDesktop();
     
     // Window focus by filepath
     HWND FindWindowByFilePath(const std::string& filePath);

@@ -5,14 +5,14 @@
 
 #include "common/iprocess.hpp"
 
-class Server; // Forward declaration
+class Session; // Forward declaration
 class File : public IProcess {
-    Server* m_server;
+    Session* m_session;
 
     size_t m_remaining_bytes;
     std::ofstream m_ofs; // For file upload to close later
 public:
-    File(Server* server);
+    File(Session* session);
     ~File();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

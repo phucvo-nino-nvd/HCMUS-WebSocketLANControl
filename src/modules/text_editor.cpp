@@ -1,8 +1,8 @@
 #include "modules/text_editor.hpp"
-#include "core/server.hpp"
+#include "core/session.hpp"
 
-TextEditor::TextEditor(Server* server)
-    : m_server(server), m_running(false), m_curx(0), m_cury(0), is_capslock(false) {}
+TextEditor::TextEditor(Session* session)
+    : m_session(session), m_running(false), m_curx(0), m_cury(0), is_capslock(false) {}
 TextEditor::~TextEditor() {}
 
 void TextEditor::start(const std::string& sub_action, const std::vector<std::string>& args) {}

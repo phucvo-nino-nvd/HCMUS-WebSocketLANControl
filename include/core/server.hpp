@@ -2,31 +2,35 @@
 #include <boost/beast/websocket.hpp>
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
+#include <thread>
 #include <iostream>
+#include <memory>
+#include <unordered_map>
+#include <mutex>
 
+#include "core/session.hpp"
 
-class Dispatcher; // Forward declaration
-
+class Session; // Forward declaration
 class Server {
     boost::asio::io_context m_ioc;
     boost::asio::ip::tcp::acceptor m_acceptor;
-    boost::asio::ip::tcp::socket m_socket;
-    
-    std::shared_ptr<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>> m_ws;
-    boost::beast::flat_buffer m_buffer;
 
-    boost::system::error_code m_ec;
-public:
-    Dispatcher* m_dispatcher;
+    std::unordered_map<int, std::shared_ptr<Session>> m_clients;
+    std::mutex m_clients_mutex;
+
+    static int m_id_counter;
+
 public:
     Server(int port);
     ~Server();
-public:
+
     void start();
     void run();
-    void block();
     void stop();
-public:
-    void send_text(uint8_t* data, size_t size);
-    void send_binary(uint8_t* data, size_t size);
+
+    // Client management
+    void add_client(int id, std::shared_ptr<Session> client);
+    void remove_client(int id);
+    size_t client_count();
 };
+
