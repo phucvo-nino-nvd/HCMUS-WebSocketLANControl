@@ -42,7 +42,6 @@
 
 class Server; // Forward declaration
 class Stream : public IProcess {
-public:
     Server* m_server;
     std::atomic<bool> m_running;
     

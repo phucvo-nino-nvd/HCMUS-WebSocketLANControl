@@ -17,6 +17,7 @@
 #include "modules/process.hpp"
 #include "modules/file.hpp"
 #include "modules/text_editor.hpp"
+#include "modules/mkcontrol.hpp"
 
 struct Command {
     std::string process_name;
@@ -30,8 +31,10 @@ class Dispatcher {
     enum class TYPE {
         FILE_UPLOAD,
         TEXTEDIT_LIVE,
+        MKCONTROL,
         NONE
     };
+private:
     Server* m_server;
     TYPE m_type;
 public:

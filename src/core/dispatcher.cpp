@@ -1,5 +1,6 @@
 #include "core/dispatcher.hpp"
 #include "core/server.hpp"
+#include <iostream>
 
 Dispatcher::Dispatcher(Server* server) : m_server(server) {
     m_processes["keylog"]       = std::make_unique<KeyLogger>(m_server);
@@ -10,6 +11,7 @@ Dispatcher::Dispatcher(Server* server) : m_server(server) {
     m_processes["process"]      = std::make_unique<Process>(m_server);
     m_processes["file"]         = std::make_unique<File>(m_server);
     m_processes["textedit"]     = std::make_unique<TextEditor>(m_server);
+    m_processes["mkcontrol"]    = std::make_unique<MKControl>(m_server);
 }
 Dispatcher::~Dispatcher() {}
 
@@ -60,6 +62,13 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
             m_server->send_text((uint8_t*)"Text editor live session ended\n", 31);
         }
     }
+    else if (m_type == TYPE::MKCONTROL) {
+        auto* mkcontrol = static_cast<MKControl*>(m_processes["mkcontrol"].get());
+        const uint8_t* data = static_cast<const uint8_t*>(buffer.data().data());
+        size_t size = buffer.size();
+        mkcontrol->HandleInputEvent(data, size);
+    }
+
 }
 void Dispatcher::start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
     auto it = m_processes.find(process_name);
@@ -87,6 +96,7 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
     if (it != m_processes.end()) {
         if (it->first == "file" && sub_action == "upload")          m_type = TYPE::FILE_UPLOAD;
         else if (it->first == "textedit" && sub_action == "live")   m_type = TYPE::TEXTEDIT_LIVE;
+        else if (it->first == "mkcontrol" && sub_action == "focus") m_type = TYPE::MKCONTROL;
         it->second->run(sub_action, args);
     }
 }
