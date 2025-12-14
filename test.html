@@ -183,6 +183,8 @@
     <button onclick="startRemote()">Start</button>
     <button onclick="stopRemote()">Stop</button>
     <button onclick="toggleFileExplorer()">File Explorer</button>
+    <button onclick="toggleRecording()" id="recordBtn" style="background:#c00;color:#fff;">🔴 Record</button>
+    <span id="recordStatus" style="margin-left:10px;color:#0f0;"></span>
 
     <h3>Logs</h3>
     <div class="logs-container">
@@ -226,6 +228,13 @@ let h264Decoder = null;
 let currentPath = ""; // Empty = show drives
 let selectedFile = null;
 let fileList = [];
+
+// VIDEO RECORDING STATE
+let mediaRecorder = null;
+let recordedChunks = [];
+let isRecording = false;
+let recordingStartTime = null;
+let recordingTimer = null;
 
 function log(text) {
     document.getElementById("log").textContent += text + "\n";
@@ -860,6 +869,165 @@ const observer = new MutationObserver((mutations) => {
     }
 });
 observer.observe(document.getElementById("log2"), { childList: true });
+
+// ==================== VIDEO RECORDING ====================
+
+function toggleRecording() {
+    if (isRecording) {
+        stopRecording();
+    } else {
+        startRecording();
+    }
+}
+
+function startRecording() {
+    const canvas = document.getElementById("videoCanvas");
+    if (!canvas) {
+        log("No video canvas found! Start streaming first.");
+        return;
+    }
+    
+    try {
+        const stream = canvas.captureStream(30); // 30 FPS
+        
+        // Chọn codec phù hợp
+        const mimeTypes = [
+            'video/webm;codecs=vp9',
+            'video/webm;codecs=vp8',
+            'video/webm',
+            'video/mp4'
+        ];
+        
+        let selectedMimeType = '';
+        for (const mimeType of mimeTypes) {
+            if (MediaRecorder.isTypeSupported(mimeType)) {
+                selectedMimeType = mimeType;
+                break;
+            }
+        }
+        
+        if (!selectedMimeType) {
+            log("No supported video format found!");
+            return;
+        }
+        
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream, {
+            mimeType: selectedMimeType,
+            videoBitsPerSecond: 5000000 // 5 Mbps
+        });
+        
+        mediaRecorder.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+                recordedChunks.push(event.data);
+            }
+        };
+        
+        mediaRecorder.onstop = () => {
+            saveRecording();
+        };
+        
+        mediaRecorder.onerror = (e) => {
+            log("Recording error: " + e.error);
+            stopRecording();
+        };
+        
+        mediaRecorder.start(1000); // Collect data every 1 second
+        isRecording = true;
+        recordingStartTime = Date.now();
+        
+        // Update UI
+        const recordBtn = document.getElementById("recordBtn");
+        recordBtn.textContent = "⏹️ Stop Recording";
+        recordBtn.style.background = "#090";
+        
+        // Start timer display
+        updateRecordingTimer();
+        recordingTimer = setInterval(updateRecordingTimer, 1000);
+        
+        log("Recording started (" + selectedMimeType + ")");
+        
+    } catch (e) {
+        log("Failed to start recording: " + e.message);
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+    }
+    
+    isRecording = false;
+    
+    // Clear timer
+    if (recordingTimer) {
+        clearInterval(recordingTimer);
+        recordingTimer = null;
+    }
+    
+    // Update UI
+    const recordBtn = document.getElementById("recordBtn");
+    recordBtn.textContent = "🔴 Record";
+    recordBtn.style.background = "#c00";
+    document.getElementById("recordStatus").textContent = "";
+    
+    log("Recording stopped");
+}
+
+function saveRecording() {
+    if (recordedChunks.length === 0) {
+        log("No recorded data to save!");
+        return;
+    }
+    
+    const blob = new Blob(recordedChunks, { type: recordedChunks[0].type || 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    
+    // Generate filename with timestamp
+    const now = new Date();
+    const timestamp = now.getFullYear() + 
+        String(now.getMonth() + 1).padStart(2, '0') +
+        String(now.getDate()).padStart(2, '0') + '_' +
+        String(now.getHours()).padStart(2, '0') +
+        String(now.getMinutes()).padStart(2, '0') +
+        String(now.getSeconds()).padStart(2, '0');
+    
+    const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const filename = `recording_${timestamp}.${extension}`;
+    
+    // Download file
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    
+    URL.revokeObjectURL(url);
+    
+    const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+    log(`Video saved: ${filename} (${sizeMB} MB)`);
+    
+    recordedChunks = [];
+}
+
+function updateRecordingTimer() {
+    if (!isRecording || !recordingStartTime) return;
+    
+    const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    const timeStr = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    
+    document.getElementById("recordStatus").textContent = `🔴 Recording: ${timeStr}`;
+}
+
+// Auto-stop recording when stream stops
+const originalStopRemote = stopRemote;
+stopRemote = function() {
+    if (isRecording) {
+        stopRecording();
+    }
+    originalStopRemote();
+};
 </script>
 
 </body>
