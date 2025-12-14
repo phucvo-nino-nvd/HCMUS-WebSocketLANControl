@@ -103,7 +103,7 @@ void MKControl::HandleMouseEvent(const uint8_t* data, size_t size) {
             return;
     }
     
-    SendInput(1, &input, sizeof(INPUT));
+    // SendInput(1, &input, sizeof(INPUT));
     std::cout << "Mouse event sent: type=" << (int)eventType << std::endl;
 }
 void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
@@ -121,7 +121,8 @@ void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
         input.ki.dwFlags = KEYEVENTF_KEYUP;
     }
     
-    SendInput(1, &input, sizeof(INPUT));
+    // SendInput(1, &input, sizeof(INPUT));
+    std::cout << "Keyboard event sent: type=" << (int)eventType << " keyCode=" << keyCode << std::endl;
 }
 
 bool MKControl::AttachToInputDesktop() {

@@ -27,8 +27,25 @@ void Dispatcher::handle_cmd(const std::string& cmd_str) {
     ss >> cmd.action;
     ss >> cmd.sub_action;
 
-    std::string arg;
-    while (ss >> arg) cmd.args.push_back(arg);
+    // For file commands, get rest of line as single path argument (supports spaces)
+    if (cmd.process_name == "file" && cmd.action == "run") {
+        std::string rest;
+        std::getline(ss >> std::ws, rest);
+        
+        if (cmd.sub_action == "upload") {
+            // upload: "path size" - size is last token
+            size_t last_space = rest.rfind(' ');
+            if (last_space != std::string::npos) {
+                cmd.args.push_back(rest.substr(0, last_space));  // path
+                cmd.args.push_back(rest.substr(last_space + 1)); // size
+            }
+        } else if (!rest.empty()) {
+            cmd.args.push_back(rest); // single path argument
+        }
+    } else {
+        std::string arg;
+        while (ss >> arg) cmd.args.push_back(arg);
+    }
     
     // Debug output
     std::cout << "Received command: Process='" << cmd.process_name 

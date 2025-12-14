@@ -1,17 +1,25 @@
 #include "modules/file.hpp"
 #include "core/session.hpp"
 
-File::File(Session* session) : m_session(session) {}
-File::~File() {}
+File::File(Session* session) : m_session(session), m_remaining_bytes(0) {}
+File::~File() {
+    if (m_ofs.is_open()) m_ofs.close();
+}
 
 void File::start(const std::string& sub_action, const std::vector<std::string>& args) {}
 void File::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
 void File::run(const std::string& sub_action, const std::vector<std::string>& args) {
+    // List command - can work without args (defaults to drives)
+    if (sub_action == "list") {
+        std::string path = args.empty() ? "" : args[0];
+        list_directory(path);
+        return;
+    }
+    
     if (sub_action.empty() || args.empty()) return;
 
     if (sub_action == "upload")         upload_file(args);
     else if (sub_action == "download")  download_file(args[0]);
-    else if (sub_action == "list")      list_directory(args[0]);
     else if (sub_action == "create")    create_file(args[0]);
     else if (sub_action == "delete")    delete_file(args[0]);
 }
@@ -58,29 +66,119 @@ void File::download_file(const std::string& filepath) {
     }
 }
 void File::list_directory(const std::string& dirpath) {
-    std::string output;
-    for (const auto& entry : std::filesystem::directory_iterator(dirpath)) {
-        output += entry.path().string();
-        output += (entry.is_directory() ? " [DIR]\n" : " [FILE]\n");
+    std::ostringstream json;
+    json << "file_list:{\"path\":\"";
+    
+    // Escape backslashes in path
+    for (char c : dirpath) {
+        if (c == '\\') json << "\\\\";
+        else if (c == '"') json << "\\\"";
+        else json << c;
     }
-    m_session->send_text((uint8_t*)output.c_str(), output.size());
+    json << "\",\"files\":[";
+    
+    bool first = true;
+    
+    // If path is empty, list available drives (Windows)
+    if (dirpath.empty()) {
+#ifdef _WIN32
+        DWORD drives = GetLogicalDrives();
+        for (char letter = 'A'; letter <= 'Z'; ++letter) {
+            if (drives & (1 << (letter - 'A'))) {
+                if (!first) json << ",";
+                first = false;
+                
+                std::string drivePath = std::string(1, letter) + ":\\";
+                json << "{\"name\":\"" << letter << ":\\\\\"";
+                json << ",\"path\":\"" << letter << ":\\\\\"";
+                json << ",\"is_directory\":true,\"size\":0}";
+            }
+        }
+#endif
+        json << "]}";
+        std::string result = json.str();
+        m_session->send_text((uint8_t*)result.c_str(), result.size());
+        return;
+    }
+    
+    try {
+        for (const auto& entry : std::filesystem::directory_iterator(dirpath)) {
+            if (!first) json << ",";
+            first = false;
+            
+            std::string name = entry.path().filename().string();
+            std::string fullpath = entry.path().string();
+            bool is_dir = entry.is_directory();
+            uint64_t size = 0;
+            
+            if (!is_dir) {
+                try { size = std::filesystem::file_size(entry.path()); } catch (...) {}
+            }
+            
+            json << "{\"name\":\"";
+            for (char c : name) {
+                if (c == '\\') json << "\\\\";
+                else if (c == '"') json << "\\\"";
+                else json << c;
+            }
+            json << "\",\"path\":\"";
+            for (char c : fullpath) {
+                if (c == '\\') json << "\\\\";
+                else if (c == '"') json << "\\\"";
+                else json << c;
+            }
+            json << "\",\"is_directory\":" << (is_dir ? "true" : "false");
+            json << ",\"size\":" << size << "}";
+        }
+    } catch (const std::exception& e) {
+        std::string error = "file_list:{\"error\":\"" + std::string(e.what()) + "\",\"files\":[]}";
+        m_session->send_text((uint8_t*)error.c_str(), error.size());
+        return;
+    }
+    
+    json << "]}";
+    std::string result = json.str();
+    m_session->send_text((uint8_t*)result.c_str(), result.size());
 }
 
 void File::create_file(const std::string& filepath) {
     std::ofstream ofs(filepath);
+    bool ok = ofs.good();
     if (ofs) ofs.close();
     
-    std::string msg = "File created: " + filepath + "\n";
+    std::string msg = ok 
+        ? "file_create:{\"success\":true,\"path\":\"" + filepath + "\"}"
+        : "file_create:{\"success\":false,\"error\":\"Failed to create\"}";
     m_session->send_text((uint8_t*)msg.c_str(), msg.size());
 }
+
 void File::delete_file(const std::string& filepath) {
-    if (std::remove(filepath.c_str()) == 0) {
-        std::string msg = "File deleted: " + filepath + "\n";
-        m_session->send_text((uint8_t*)msg.c_str(), msg.size());
+    std::error_code ec;
+    bool success = false;
+    
+    if (std::filesystem::is_directory(filepath)) {
+        success = std::filesystem::remove_all(filepath, ec) > 0;
     } else {
-        std::string msg = "Failed to delete file: " + filepath + "\n";
-        m_session->send_text((uint8_t*)msg.c_str(), msg.size());
+        success = std::filesystem::remove(filepath, ec);
     }
+    
+    std::ostringstream json;
+    json << "file_delete:{\"success\":" << (success ? "true" : "false");
+    if (success) {
+        json << ",\"path\":\"";
+        for (char c : filepath) {
+            if (c == '\\') json << "\\\\";
+            else if (c == '"') json << "\\\"";
+            else json << c;
+        }
+        json << "\"";
+    } else {
+        json << ",\"error\":\"" << ec.message() << "\"";
+    }
+    json << "}";
+    
+    std::string result = json.str();
+    m_session->send_text((uint8_t*)result.c_str(), result.size());
 }
 
 // file upload helper

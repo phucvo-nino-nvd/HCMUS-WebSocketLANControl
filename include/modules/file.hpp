@@ -1,4 +1,15 @@
 #pragma once
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifdef _WIN32
+
+#include <winsock2.h>
+#include <windows.h>
+#endif
+#include <sstream>
+#include <algorithm>
 #include <fstream>
 #include <filesystem>
 #include <boost/beast/core/flat_buffer.hpp>
@@ -10,7 +21,7 @@ class File : public IProcess {
     Session* m_session;
 
     size_t m_remaining_bytes;
-    std::ofstream m_ofs; // For file upload to close later
+    std::ofstream m_ofs;
 public:
     File(Session* session);
     ~File();
@@ -22,7 +33,6 @@ private:
     void upload_file(const std::vector<std::string>& args);
     void download_file(const std::string& filepath);
     void list_directory(const std::string& dirpath);
-private:
     void create_file(const std::string& filepath);
     void delete_file(const std::string& filepath);
 public:
