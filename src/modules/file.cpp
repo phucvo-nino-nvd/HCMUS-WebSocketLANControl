@@ -103,6 +103,16 @@ void File::list_directory(const std::string& dirpath) {
     
     try {
         for (const auto& entry : std::filesystem::directory_iterator(dirpath)) {
+#ifdef _WIN32
+            // Skip hidden/system files
+            DWORD attrs = GetFileAttributesA(entry.path().string().c_str());
+
+            if (attrs == INVALID_FILE_ATTRIBUTES ||
+                (attrs & FILE_ATTRIBUTE_HIDDEN) ||
+                (attrs & FILE_ATTRIBUTE_SYSTEM)) {
+                continue;
+            }
+#endif
             if (!first) json << ",";
             first = false;
             
