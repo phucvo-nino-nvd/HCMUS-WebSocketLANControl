@@ -16,7 +16,6 @@
 #include "modules/system_info.hpp"
 #include "modules/process.hpp"
 #include "modules/file.hpp"
-#include "modules/text_editor.hpp"
 #include "modules/mkcontrol.hpp"
 
 struct Command {
@@ -30,7 +29,6 @@ class Session; // Forward declaration
 class Dispatcher {
     enum class TYPE {
         FILE_UPLOAD,
-        TEXTEDIT_LIVE,
         MKCONTROL,
         NONE
     };

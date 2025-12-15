@@ -43,7 +43,8 @@
 class Session; // Forward declaration
 class Stream : public IProcess {
     Session* m_session;
-    std::atomic<bool> m_running;
+    std::atomic<bool> m_screenRunning;
+    std::atomic<bool> m_webcamRunning;
     
     // DXGI Screen Capture
     ID3D11Device* m_device = nullptr;

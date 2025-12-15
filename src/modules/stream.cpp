@@ -3,7 +3,8 @@
 #include <algorithm>
 
 Stream::Stream(Session* session) 
-    : m_session(session), m_running(false), pSource(nullptr), pReader(nullptr),
+    : m_session(session), m_screenRunning(false), m_webcamRunning(false), 
+      pSource(nullptr), pReader(nullptr),
       m_device(nullptr), m_ctx(nullptr), m_dupl(nullptr), m_stagingTex(nullptr),
       m_screenWidth(0), m_screenHeight(0), m_dxgiInitialized(false),
       m_h264Encoder(nullptr), m_h264Width(0), m_h264Height(0), m_h264Fps(30),
@@ -23,28 +24,47 @@ Stream::~Stream() {
 void Stream::start(const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) return;
     
-    if (sub_action == "webcam") {
+    if (sub_action == "screen") {
+        // Check if screen is already running
+        if (m_screenRunning) return;
+        
+        m_screenRunning = true;
+        while (m_screenRunning) {
+            screenshot();
+        }
+    }
+    else if (sub_action == "webcam") {
+        // Check if webcam is already running
+        if (m_webcamRunning) return;
+        
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
             m_session->send_text((uint8_t*)("Webcam activation failed"), 24);
             return;
         }
-    }
-    
-    m_running = true;
-    while (m_running) {
-        if (sub_action == "screen")        screenshot();
-        else                               webcamshot();
-    }
-    
-    if (sub_action == "webcam") {
+        
+        m_webcamRunning = true;
+        while (m_webcamRunning) {
+            webcamshot();
+        }
+        
         DeactivateWebcam();
         Gdiplus::GdiplusShutdown(webcam_token);
         webcam_token = 0;
     }
 }
 void Stream::stop(const std::string& sub_action, const std::vector<std::string>& args) {
-    m_running = false;
+    if (sub_action.empty()) {
+        // Stop all streams
+        m_screenRunning = false;
+        m_webcamRunning = false;
+    }
+    else if (sub_action == "screen") {
+        m_screenRunning = false;
+    }
+    else if (sub_action == "webcam") {
+        m_webcamRunning = false;
+    }
 }
 void Stream::run(const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) return;

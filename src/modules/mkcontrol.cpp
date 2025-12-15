@@ -3,10 +3,15 @@
 #include <iostream>
 
 MKControl::MKControl(Session* session) : m_session(session) {}
-MKControl::~MKControl() {}
+MKControl::~MKControl() {
+    DetachFromInputDesktop();
+}
 
 void MKControl::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void MKControl::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
+void MKControl::stop(const std::string& sub_action, const std::vector<std::string>& args) {
+    DetachFromInputDesktop();
+    is_attached = false;
+}
 void MKControl::run(const std::string& sub_action, const std::vector<std::string>& args) {}
 
 bool MKControl::is_attached = false;
@@ -103,7 +108,7 @@ void MKControl::HandleMouseEvent(const uint8_t* data, size_t size) {
             return;
     }
     
-    // SendInput(1, &input, sizeof(INPUT));
+    SendInput(1, &input, sizeof(INPUT));
     std::cout << "Mouse event sent: type=" << (int)eventType << std::endl;
 }
 void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
@@ -121,7 +126,7 @@ void MKControl::HandleKeyboardEvent(const uint8_t* data, size_t size) {
         input.ki.dwFlags = KEYEVENTF_KEYUP;
     }
     
-    // SendInput(1, &input, sizeof(INPUT));
+    SendInput(1, &input, sizeof(INPUT));
     std::cout << "Keyboard event sent: type=" << (int)eventType << " keyCode=" << keyCode << std::endl;
 }
 

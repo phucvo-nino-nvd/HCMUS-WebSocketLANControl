@@ -10,7 +10,6 @@ Dispatcher::Dispatcher(Session* session) : m_session(session), m_type(TYPE::NONE
     m_processes["sysinfo"]      = std::make_unique<SystemInfo>(m_session);
     m_processes["process"]      = std::make_unique<Process>(m_session);
     m_processes["file"]         = std::make_unique<File>(m_session);
-    m_processes["textedit"]     = std::make_unique<TextEditor>(m_session);
     m_processes["mkcontrol"]    = std::make_unique<MKControl>(m_session);
 }
 
@@ -73,15 +72,6 @@ void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
             m_session->send_text((uint8_t*)"File upload completed\n", 22);
         }
     }
-    else if (m_type == TYPE::TEXTEDIT_LIVE) {
-        auto* textedit = static_cast<TextEditor*>(m_processes["textedit"].get());
-        textedit->update_buffer(buffer);
-
-        if (!textedit->is_running()) {
-            m_type = TYPE::NONE;
-            m_session->send_text((uint8_t*)"Text editor live session ended\n", 31);
-        }
-    }
     else if (m_type == TYPE::MKCONTROL) {
         auto* mkcontrol = static_cast<MKControl*>(m_processes["mkcontrol"].get());
         const uint8_t* data = static_cast<const uint8_t*>(buffer.data().data());
@@ -120,7 +110,6 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
 
     if (it != m_processes.end()) {
         if (it->first == "file" && sub_action == "upload")          m_type = TYPE::FILE_UPLOAD;
-        else if (it->first == "textedit" && sub_action == "live")   m_type = TYPE::TEXTEDIT_LIVE;
         it->second->run(sub_action, args);
     }
 }

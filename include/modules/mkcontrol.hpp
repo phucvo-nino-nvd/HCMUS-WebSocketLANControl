@@ -20,9 +20,9 @@ public:
         KEY_UP     = 6
     };
     enum MOUSE_BUTTON : uint8_t {
-        LEFT   = 1,
-        RIGHT  = 2,
-        MIDDLE = 3
+        LEFT   = 0,
+        RIGHT  = 1,
+        MIDDLE = 2
     };
 private:
     Session* m_session;
