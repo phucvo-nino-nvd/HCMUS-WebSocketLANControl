@@ -1,6 +1,5 @@
 #include "modules/stream.hpp"
 #include "core/session.hpp"
-#include <algorithm>
 
 Stream::Stream(Session* session) 
     : m_session(session), m_screenRunning(false), m_webcamRunning(false), 
