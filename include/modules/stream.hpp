@@ -63,6 +63,8 @@ class Stream : public IProcess {
     UINT32 m_h264Bitrate = 4000000;
     LONGLONG m_h264Timestamp = 0;
     bool m_h264Initialized = false;
+    bool m_forceNextKeyframe = true;
+
 
     // Webcam
     Gdiplus::GdiplusStartupInput webcam_start;
@@ -94,8 +96,7 @@ private:
     // H264 encoder helpers
     bool InitializeH264(UINT32 width, UINT32 height, UINT32 fps = 30, UINT32 bitrate = 4000000);
     void CleanupH264();
-    bool EncodeFrameH264(const uint8_t* bgraData, UINT32 width, UINT32 height, UINT32 stride,
-                         std::vector<uint8_t>& h264Data);
+    bool EncodeFrameH264(const uint8_t* bgraData, UINT32 width, UINT32 height, UINT32 stride, std::vector<uint8_t>& h264Data, bool forceKeyframe = false);
     void ConvertBGRAtoNV12(const uint8_t* bgra, UINT32 width, UINT32 height, UINT32 stride,
                            std::vector<uint8_t>& nv12);
 

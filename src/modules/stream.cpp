@@ -105,11 +105,16 @@ void Stream::screenshot() {
         if (!InitializeH264(width, height, 30, 4000000)) {
             return;
         }
+
+        m_forceNextKeyframe = true;
     }
     
     std::vector<uint8_t> h264Data;
-    if (!EncodeFrameH264(bgraData.data(), width, height, stride, h264Data)) {
+    if (!EncodeFrameH264(bgraData.data(), width, height, stride, h264Data, m_forceNextKeyframe)) {
         return;
+    }
+    if (m_forceNextKeyframe && !h264Data.empty()) {
+        m_forceNextKeyframe = false;
     }
     
     if (m_session && !h264Data.empty()) {
@@ -444,6 +449,10 @@ bool Stream::InitializeH264(UINT32 width, UINT32 height, UINT32 fps, UINT32 bitr
         var.vt = VT_BOOL;
         var.boolVal = VARIANT_TRUE;
         pCodecAPI->SetValue(&CODECAPI_AVLowLatencyMode, &var);
+        var.vt = VT_UI4;
+        var.ulVal = 60; 
+        pCodecAPI->SetValue(&CODECAPI_AVEncMPVGOPSize, &var);
+
         pCodecAPI->Release();
     }
     
@@ -497,10 +506,25 @@ void Stream::ConvertBGRAtoNV12(const uint8_t* bgra, UINT32 width, UINT32 height,
     }
 }
 bool Stream::EncodeFrameH264(const uint8_t* bgraData, UINT32 width, UINT32 height, UINT32 stride,
-                             std::vector<uint8_t>& h264Data) {
+                             std::vector<uint8_t>& h264Data, bool forceKeyframe) {
     h264Data.clear();
     
     if (!m_h264Encoder) return false;
+
+    if (forceKeyframe) {
+        ICodecAPI* pCodecAPI = nullptr;
+        // GUID ICodecAPI chuẩn
+        GUID IID_ICodecAPI_local = {0x901db4c7, 0x31ce, 0x41a2, {0x85, 0xdc, 0x8f, 0xa0, 0xbf, 0x41, 0xb8, 0xda}};
+        
+        if (SUCCEEDED(m_h264Encoder->QueryInterface(IID_ICodecAPI_local, (void**)&pCodecAPI))) {
+            VARIANT var;
+            VariantInit(&var);
+            var.vt = VT_UI4;
+            var.ulVal = 1; // 1 = Force Key Frame
+            pCodecAPI->SetValue(&CODECAPI_AVEncVideoForceKeyFrame, &var);
+            pCodecAPI->Release();
+        }
+    }
     
     // Convert to NV12
     std::vector<uint8_t> nv12Data;
