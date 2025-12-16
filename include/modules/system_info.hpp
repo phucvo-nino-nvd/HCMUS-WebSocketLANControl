@@ -23,6 +23,7 @@ private:
     int get_ram_usage() const;
     double get_ram_total() const;
     int get_cpu_usage() const;
+    std::string get_cpu_name() const;
     std::string get_disk_usage() const;
     std::string get_username() const;
     std::string get_pcname() const;

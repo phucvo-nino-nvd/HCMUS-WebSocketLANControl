@@ -17,6 +17,7 @@ void SystemInfo::run(const std::string& sub_action, const std::vector<std::strin
         ss << "\"ram_load\":" << get_ram_usage() << ",";
         ss << "\"ram_total\":" << std::fixed << std::setprecision(1) << get_ram_total() << ",";
         ss << "\"cpu_load\":" << get_cpu_usage() << ",";
+        ss << "\"cpu_name\":\"" << get_cpu_name() << "\",";
         ss << "\"disk_info\":\"" << get_disk_usage() << "\",";
         ss << "\"username\":\"" << get_username() << "\",";
         ss << "\"pcname\":\"" << get_pcname() << "\"";
@@ -32,6 +33,7 @@ void SystemInfo::run(const std::string& sub_action, const std::vector<std::strin
         if (param == "ram_load")        payload = std::to_string(get_ram_usage());
         else if (param == "ram_total")  payload = std::to_string(get_ram_total());
         else if (param == "cpu_load")   payload = std::to_string(get_cpu_usage());
+        else if (param == "cpu_name")   payload = get_cpu_name();
         else if (param == "disk_info")  payload = get_disk_usage();
         else if (param == "username")   payload = get_username();
         else if (param == "pcname")     payload = get_pcname();
@@ -95,6 +97,34 @@ int SystemInfo::get_cpu_usage() const {
 
     double cpu = (1.0 - ((double)idleDiff / total)) * 100.0;
     return (int)cpu;
+}
+
+// Get CPU name
+std::string SystemInfo::get_cpu_name() const {
+    HKEY hKey;
+    char cpuName[256] = {0};
+    DWORD size = sizeof(cpuName);
+
+    if (RegOpenKeyExA(
+            HKEY_LOCAL_MACHINE,
+            "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+            0,
+            KEY_READ,
+            &hKey) == ERROR_SUCCESS) {
+
+        RegQueryValueExA(
+            hKey,
+            "ProcessorNameString",
+            nullptr,
+            nullptr,
+            (LPBYTE)cpuName,
+            &size);
+
+        RegCloseKey(hKey);
+        return std::string(cpuName);
+    }
+
+    return "Unknown CPU";
 }
 
 // Get disk usage of C: drive
