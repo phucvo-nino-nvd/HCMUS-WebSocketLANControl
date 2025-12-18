@@ -7,7 +7,7 @@
 #include "core/session.hpp"
 
 
-int Server::m_id_counter = 0;
+int Server::m_id_counter = 2037;
 
 Server::Server(int port)
     : m_acceptor(m_ioc, boost::asio::ip::tcp::endpoint(boost::asio::ip::tcp::v4(), port)) {
