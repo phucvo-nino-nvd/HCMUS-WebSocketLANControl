@@ -27,4 +27,5 @@ public:
     int get_id() const { return m_id; }
     void send_text(uint8_t* data, size_t size);
     void send_binary(uint8_t* data, size_t size);
+    void on_notify(const uint8_t* data, size_t size, const int type);
 };

@@ -74,22 +74,59 @@ void Session::close() {
 }
 
 void Session::send_text(uint8_t* data, size_t size) {
-    if (m_ws && m_ws->is_open()) {
-        try {
-            m_ws->binary(false);
-            m_ws->write(boost::asio::buffer(data, size));
-        } catch (const std::exception& e) {
-            std::cerr << "Client [" << m_id << "] send_text error: " << e.what() << std::endl;
-        }
-    }
+    if (!m_ws || !m_ws->is_open()) return;
+    
+    auto self = shared_from_this();
+    // CRITICAL: Copy data to shared_ptr to ensure lifetime
+    auto buf = std::make_shared<std::vector<uint8_t>>(data, data + size);
+    
+    boost::asio::post(m_ws->get_executor(), [self, buf]() {
+        if (!self->m_ws || !self->m_ws->is_open()) return;
+        
+        self->m_ws->binary(false);
+        self->m_ws->async_write(
+            boost::asio::buffer(*buf),
+            [self, buf](boost::system::error_code ec, std::size_t) {
+                if (ec) {
+                    std::cerr << "Client [" << self->m_id << "] send_text error: " 
+                              << ec.message() << std::endl;
+                }
+            }
+        );
+    });
 }
+
 void Session::send_binary(uint8_t* data, size_t size) {
-    if (m_ws && m_ws->is_open()) {
-        try {
-            m_ws->binary(true);
-            m_ws->write(boost::asio::buffer(data, size));
-        } catch (const std::exception& e) {
-            std::cerr << "Client [" << m_id << "] send_binary error: " << e.what() << std::endl;
+    if (!m_ws || !m_ws->is_open()) return;
+    
+    auto self = shared_from_this();
+    // CRITICAL: Copy data to shared_ptr to ensure lifetime
+    auto buf = std::make_shared<std::vector<uint8_t>>(data, data + size);
+    
+    boost::asio::post(m_ws->get_executor(), [self, buf]() {
+        if (!self->m_ws || !self->m_ws->is_open()) return;
+        
+        self->m_ws->binary(true);
+        self->m_ws->async_write(
+            boost::asio::buffer(*buf),
+            [self, buf](boost::system::error_code ec, std::size_t) {
+                if (ec) {
+                    std::cerr << "Client [" << self->m_id << "] send_binary error: " 
+                              << ec.message() << std::endl;
+                }
+            }
+        );
+    });
+}
+
+void Session::on_notify(const uint8_t* data, size_t size, const int type) {
+    try {
+        if (type == 0) {
+            send_text(const_cast<uint8_t*>(data), size);
+        } else if (type == 1) {
+            send_binary(const_cast<uint8_t*>(data), size);  // ✅ FIX: Gọi đúng hàm
         }
+    } catch (const std::exception& e) {
+        std::cerr << "Client [" << m_id << "] on_notify error: " << e.what() << std::endl;
     }
 }

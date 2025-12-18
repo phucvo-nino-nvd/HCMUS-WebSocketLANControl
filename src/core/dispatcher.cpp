@@ -1,5 +1,6 @@
 #include "core/dispatcher.hpp"
 #include "core/session.hpp"
+#include "core/pubsub_broker.hpp"
 #include <iostream>
 
 Dispatcher::Dispatcher(Session* session) : m_session(session), m_type(TYPE::NONE) {
@@ -84,8 +85,23 @@ void Dispatcher::start(const std::string& process_name, const std::string& sub_a
     auto it = m_processes.find(process_name);
 
     if (it != m_processes.end()) {
-        if (it->first == "mkcontrol") m_type = TYPE::MKCONTROL;
-        
+        if (it->first == "keylog")              PubSubBroker::get_instance().subscribe("keylog", m_session);
+        else if (it->first == "stream") {
+            if (sub_action == "screen")         PubSubBroker::get_instance().subscribe("screen", m_session);
+            else if (sub_action == "webcam")    PubSubBroker::get_instance().subscribe("webcam", m_session);
+        }
+        else if (it->first == "mkcontrol") {
+            if (PubSubBroker::get_instance().subscriber_count("mkcontrol") == 1) {
+                m_session->send_text((uint8_t*)"MKControl is busy\n", 17);
+                return;
+            }
+            m_type = TYPE::MKCONTROL;
+            PubSubBroker::get_instance().subscribe("mkcontrol", m_session);
+        }
+
+        int cnt = PubSubBroker::get_instance().subscriber_count(it->first);
+        if (cnt > 1) return; // Already running for other subscribers
+
         m_threads[process_name] = std::thread([process = it->second.get(), sub_action, args]() {
             process->start(sub_action, args);
         });
@@ -94,8 +110,16 @@ void Dispatcher::start(const std::string& process_name, const std::string& sub_a
 void Dispatcher::stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
     auto it = m_processes.find(process_name);
     if (it != m_processes.end()) {
-        if (it->first == "mkcontrol") m_type = TYPE::NONE;
-
+        if (it->first == "keylog")              PubSubBroker::get_instance().unsubscribe("keylog", m_session);
+        else if (it->first == "stream") {
+            if (sub_action == "screen")         PubSubBroker::get_instance().unsubscribe("screen", m_session);
+            else if (sub_action == "webcam")    PubSubBroker::get_instance().unsubscribe("webcam", m_session);
+        }
+        else if (it->first == "mkcontrol")      PubSubBroker::get_instance().unsubscribe("mkcontrol", m_session), m_type = TYPE::NONE;
+        
+        int cnt = PubSubBroker::get_instance().subscriber_count(it->first);
+        if (cnt > 0) return; // Still has other subscribers
+        
         it->second->stop(sub_action, args);
 
         auto thread_it = m_threads.find(process_name);
@@ -114,6 +138,12 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
     }
 }
 void Dispatcher::cleanup() {
+    PubSubBroker::get_instance().unsubscribe("keylog", m_session);
+    PubSubBroker::get_instance().unsubscribe("screen", m_session);
+    PubSubBroker::get_instance().unsubscribe("webcam", m_session);
+    PubSubBroker::get_instance().unsubscribe("mkcontrol", m_session);
+    m_type = TYPE::NONE;
+
     // Stop all processes 
     for (auto& [name, process] : m_processes) {
         if (process) {
