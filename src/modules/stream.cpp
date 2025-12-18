@@ -1,5 +1,6 @@
 #include "modules/stream.hpp"
 #include "core/session.hpp"
+#include "core/pubsub_broker.hpp"
 
 Stream::Stream(Session* session) 
     : m_session(session), m_screenRunning(false), m_webcamRunning(false), 
@@ -38,7 +39,7 @@ void Stream::start(const std::string& sub_action, const std::vector<std::string>
         
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            m_session->send_text((uint8_t*)("Webcam activation failed"), 24);
+            PubSubBroker::get_instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, 0);
             return;
         }
         
@@ -74,7 +75,7 @@ void Stream::run(const std::string& sub_action, const std::vector<std::string>& 
     else if (sub_action == "webcamshot") {
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            m_session->send_text((uint8_t*)("Webcam activation failed"), 24);
+            PubSubBroker::get_instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, 0);
             return;
         }
         webcamshot();
@@ -118,7 +119,7 @@ void Stream::screenshot() {
     }
     
     if (m_session && !h264Data.empty()) {
-        m_session->send_binary(h264Data.data(), h264Data.size());
+        PubSubBroker::get_instance().publish("screen", h264Data.data(), h264Data.size(), 1);
     }
 }
 bool Stream::InitializeDXGI() {
@@ -647,7 +648,7 @@ void Stream::webcamshot() {
             UINT32 stride = width * 4;
             std::vector<uint8_t> h264Data;
             if (EncodeFrameH264(pData, width, height, stride, h264Data) && !h264Data.empty()) {
-                m_session->send_binary(h264Data.data(), h264Data.size());
+                PubSubBroker::get_instance().publish("webcam", h264Data.data(), h264Data.size(), 1);
             }
 
             pBuffer->Unlock();
