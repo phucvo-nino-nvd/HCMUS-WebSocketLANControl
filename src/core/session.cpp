@@ -76,59 +76,67 @@ void Session::close() {
 }
 
 void Session::send_text(uint8_t* data, size_t size) {
-    if (!m_ws || !m_ws->is_open()) return;
-    
-    auto self = shared_from_this();
-    // CRITICAL: Copy data to shared_ptr to ensure lifetime
-    auto buf = std::make_shared<std::vector<uint8_t>>(data, data + size);
-    
-    boost::asio::post(m_ws->get_executor(), [self, buf]() {
-        if (!self->m_ws || !self->m_ws->is_open()) return;
-        
-        self->m_ws->binary(false);
-        self->m_ws->async_write(
-            boost::asio::buffer(*buf),
-            [self, buf](boost::system::error_code ec, std::size_t) {
-                if (ec) {
-                    std::cerr << "Client [" << self->m_id << "] send_text error: " 
-                              << ec.message() << std::endl;
-                }
-            }
-        );
-    });
+    enqueue(data, size, true);
 }
-
 void Session::send_binary(uint8_t* data, size_t size) {
-    if (!m_ws || !m_ws->is_open()) return;
-    
-    auto self = shared_from_this();
-    // CRITICAL: Copy data to shared_ptr to ensure lifetime
-    auto buf = std::make_shared<std::vector<uint8_t>>(data, data + size);
-    
-    boost::asio::post(m_ws->get_executor(), [self, buf]() {
-        if (!self->m_ws || !self->m_ws->is_open()) return;
-        
-        self->m_ws->binary(true);
-        self->m_ws->async_write(
-            boost::asio::buffer(*buf),
-            [self, buf](boost::system::error_code ec, std::size_t) {
-                if (ec) {
-                    std::cerr << "Client [" << self->m_id << "] send_binary error: " 
-                              << ec.message() << std::endl;
-                }
-            }
-        );
-    });
+    enqueue(data, size, false);
+}
+void Session::on_notify(const uint8_t* data, size_t size, bool is_text) {
+    if (is_text) { // Text
+        enqueue(data, size, true);
+    } else { // Binary
+        enqueue(data, size, false);
+    }
 }
 
-void Session::on_notify(const uint8_t* data, size_t size, const int type) {
-    try {
-        if (type == 0) {
-            send_text(const_cast<uint8_t*>(data), size);
-        } else if (type == 1) {
-            send_binary(const_cast<uint8_t*>(data), size);  // ✅ FIX: Gọi đúng hàm
-        }
-    } catch (const std::exception& e) {
-        std::cerr << "Client [" << m_id << "] on_notify error: " << e.what() << std::endl;
+void Session::enqueue(const uint8_t* data, size_t size, bool is_text) {
+    auto payload = std::make_shared<std::vector<uint8_t>>(data, data + size);
+    {
+        std::lock_guard<std::mutex> lock(m_queue_mtx);
+        m_queue.push_back(Task{ payload, is_text });
     }
+
+    if (!m_writing) {
+        m_writing = true;
+        do_write();
+    }
+}
+void Session::do_write() {
+    std::unique_lock<std::mutex> lock(m_queue_mtx);
+    if (m_queue.empty()) {
+        m_writing = false;
+        return;
+    }
+
+    auto& task = m_queue.front();
+
+    m_ws->text(task.is_text);
+    m_ws->async_write(
+        boost::asio::buffer(*task.data),
+        [this](boost::beast::error_code ec, std::size_t bytes_transferred) {
+            this->on_write(ec, bytes_transferred);
+        }
+    );
+}
+void Session::on_write(boost::beast::error_code ec, std::size_t bytes_transferred) {
+    if (ec == boost::asio::error::operation_aborted) {
+        std::lock_guard<std::mutex> lock(m_queue_mtx);
+        m_queue.clear();
+        m_writing = false;
+        return;
+    }
+    if (ec) {
+        std::cerr << "Client [" << m_id << "] write error: " << ec.message() << std::endl;
+        std::unique_lock<std::mutex> lock(m_queue_mtx);
+        m_queue.clear();
+        m_writing = false;
+        return;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(m_queue_mtx);
+        m_queue.pop_front();
+    }
+    if (!m_queue.empty()) do_write();
+    else m_writing = false;
 }
