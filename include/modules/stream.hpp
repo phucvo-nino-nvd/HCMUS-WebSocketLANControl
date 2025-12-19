@@ -18,6 +18,7 @@
 #include <codecapi.h>
 #include <vector>
 #include <iostream>
+#include <memory>
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -42,7 +43,7 @@
 
 class Session; // Forward declaration
 class Stream : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
     std::atomic<bool> m_screenRunning;
     std::atomic<bool> m_webcamRunning;
     
@@ -63,7 +64,7 @@ class Stream : public IProcess {
     UINT32 m_h264Bitrate = 4000000;
     LONGLONG m_h264Timestamp = 0;
     bool m_h264Initialized = false;
-    bool m_forceNextKeyframe = true;
+    std::atomic<bool> m_forceNextKeyframe = true;
 
 
     // Webcam
@@ -73,7 +74,7 @@ class Stream : public IProcess {
     IMFSourceReader* pReader;
 
 public:
-    Stream(Session* session);
+    Stream(std::weak_ptr<Session> session);
     ~Stream();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

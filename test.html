@@ -5,7 +5,7 @@
     <title>WebSocket Remote Desktop</title>
     <style>
         body {
-            background-color: rgb(38, 33, 136);
+            background-color: rgb(48, 34, 101);
             font-family: Arial, sans-serif;
         }
         .logs-container {
@@ -223,11 +223,19 @@
 let ws;
 let isRunning = false;
 let h264Decoder = null;
+let lastKeyframeTime = 0;
 
 // FILE EXPLORER STATE
 let currentPath = ""; // Empty = show drives
 let selectedFile = null;
 let fileList = [];
+
+// FILE DOWNLOAD STATE
+let isDownloadingFile = false;
+let downloadFilename = "";
+let downloadTotalSize = 0;
+let downloadReceivedSize = 0;
+let downloadBuffer = [];
 
 // VIDEO RECORDING STATE
 let mediaRecorder = null;
@@ -250,7 +258,6 @@ function toggleFileExplorer() {
         refreshExplorer();
     }
 }
-
 function refreshExplorer() {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
         log("WebSocket not connected!");
@@ -262,14 +269,12 @@ function refreshExplorer() {
     ws.send(cmd);
     log("Requesting file list: " + (currentPath || "[Drives]"));
 }
-
 function navigateTo(path) {
     currentPath = path;
     selectedFile = null;
     updateActionButtons();
     refreshExplorer();
 }
-
 function renderFileList(files) {
     const content = document.getElementById("explorerContent");
     content.innerHTML = "";
@@ -305,7 +310,6 @@ function renderFileList(files) {
     
     updatePathBar();
 }
-
 function selectFile(index) {
     // Remove previous selection
     document.querySelectorAll(".file-item").forEach(item => {
@@ -318,7 +322,6 @@ function selectFile(index) {
     selectedFile = fileList[index];
     updateActionButtons();
 }
-
 function goUp() {
     if (!currentPath) return; // Already at root (drives)
     
@@ -340,7 +343,6 @@ function goUp() {
     updateActionButtons();
     refreshExplorer();
 }
-
 function renderPathBar(path) {
     currentPath = path;
     const pathText = document.getElementById("pathText");
@@ -367,11 +369,9 @@ function renderPathBar(path) {
     
     pathText.innerHTML = html;
 }
-
 function updatePathBar() {
     renderPathBar(currentPath);
 }
-
 function updateActionButtons() {
     const canUpload = true;
     const canDownload = selectedFile && !selectedFile.is_directory;
@@ -381,7 +381,6 @@ function updateActionButtons() {
     document.getElementById("downloadBtn").disabled = !canDownload;
     document.getElementById("deleteBtn").disabled = !canDelete;
 }
-
 function formatFileSize(bytes) {
     if (bytes === 0) return "0 B";
     const k = 1024;
@@ -389,7 +388,6 @@ function formatFileSize(bytes) {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + " " + sizes[i];
 }
-
 function uploadToRemote() {
     const input = document.createElement("input");
     input.type = "file";
@@ -402,7 +400,6 @@ function uploadToRemote() {
     };
     input.click();
 }
-
 function uploadFileToPath(file, remotePath) {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
         log("WebSocket not connected!");
@@ -434,15 +431,20 @@ function uploadFileToPath(file, remotePath) {
     
     sendChunk();
 }
-
 function downloadFromRemote() {
     if (!selectedFile || selectedFile.is_directory) return;
+    
+    // Reset download state
+    isDownloadingFile = false;
+    downloadFilename = "";
+    downloadTotalSize = 0;
+    downloadReceivedSize = 0;
+    downloadBuffer = [];
     
     const cmd = `file run download ${selectedFile.path}`;
     ws.send(cmd);
     log("Requesting download: " + selectedFile.name);
 }
-
 function deleteRemoteFile() {
     if (!selectedFile) return;
     
@@ -454,11 +456,93 @@ function deleteRemoteFile() {
     
     setTimeout(refreshExplorer, 300);
 }
+function handleFileDownloadChunk(bytes) {
+    if (!isDownloadingFile) {
+        // This should be the header
+        if (bytes.length < 12) {
+            log("Invalid file download header");
+            return;
+        }
+        
+        const view = new DataView(bytes.buffer);
+        const nameLen = view.getUint32(0, true); // little endian
+        const fileSizeLow = view.getUint32(4, true);
+        const fileSizeHigh = view.getUint32(8, true);
+        const fileSize = fileSizeLow + (fileSizeHigh * 0x100000000); // 64-bit
+        
+        if (bytes.length < 12 + nameLen) {
+            log("Invalid file download header length");
+            return;
+        }
+        
+        const filenameBytes = bytes.subarray(12, 12 + nameLen);
+        const filename = new TextDecoder().decode(filenameBytes);
+        
+        downloadFilename = filename;
+        downloadTotalSize = fileSize;
+        downloadReceivedSize = 0;
+        downloadBuffer = [];
+        isDownloadingFile = true;
+        
+        log(`Starting download: ${filename} (${fileSize} bytes)`);
+        
+        // If header is longer, add the rest as data
+        if (bytes.length > 12 + nameLen) {
+            const dataPart = bytes.subarray(12 + nameLen);
+            downloadBuffer.push(dataPart);
+            downloadReceivedSize += dataPart.length;
+        }
+    } else {
+        // Accumulate data
+        downloadBuffer.push(bytes);
+        downloadReceivedSize += bytes.length;
+        
+        if (downloadReceivedSize >= downloadTotalSize) {
+            // Download complete
+            const totalBytes = new Uint8Array(downloadReceivedSize);
+            let offset = 0;
+            for (const chunk of downloadBuffer) {
+                totalBytes.set(chunk, offset);
+                offset += chunk.length;
+            }
+            
+            // Trim to exact size
+            const finalBytes = totalBytes.subarray(0, downloadTotalSize);
+            
+            downloadBinaryData(finalBytes);
+            
+            // Reset state
+            isDownloadingFile = false;
+            downloadFilename = "";
+            downloadTotalSize = 0;
+            downloadReceivedSize = 0;
+            downloadBuffer = [];
+        }
+    }
+}
+function downloadBinaryData(bytes) {
+    const blob = new Blob([bytes]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadFilename || "downloaded_file";
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    log("Downloaded: " + downloadFilename);
+}
 
 // ==================== H264 DECODER ====================
+
+function isH264Data(bytes) {
+    // Check for NAL unit start codes
+    if (bytes.length < 4) return false;
+    return (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1) ||
+           (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0 && bytes[3] === 1);
+}
 async function initH264Decoder() {
     if (h264Decoder) return;
-    
+    log("Initializing H264 decoder...");
     h264Decoder = new VideoDecoder({
         output: (frame) => {
             let canvas = document.getElementById("videoCanvas");
@@ -490,7 +574,6 @@ async function initH264Decoder() {
     
     log("H264 decoder initialized");
 }
-
 function decodeH264Frame(data) {
     if (!h264Decoder || h264Decoder.state === "closed") {
         initH264Decoder();
@@ -506,7 +589,6 @@ function decodeH264Frame(data) {
     
     h264Decoder.decode(chunk);
 }
-
 function isH264Keyframe(data) {
     const bytes = new Uint8Array(data);
     for (let i = 0; i < bytes.length - 4; i++) {
@@ -617,27 +699,6 @@ function connectWs() {
     };
 }
 
-function isH264Data(bytes) {
-    // Check for NAL unit start codes
-    if (bytes.length < 4) return false;
-    return (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1) ||
-           (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0 && bytes[3] === 1);
-}
-
-function downloadBinaryData(bytes) {
-    if (!selectedFile) return;
-    
-    const blob = new Blob([bytes]);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = selectedFile.name;
-    a.click();
-    URL.revokeObjectURL(url);
-    
-    log("Downloaded: " + selectedFile.name);
-}
-
 function sendMsg() {
     const txt = document.getElementById("msg").value;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -715,14 +776,12 @@ function shouldCaptureKeyboard(event) {
     const canvas = document.getElementById("videoCanvas");
     return canvas && document.activeElement === canvas;
 }
-
 document.addEventListener("keydown", function (event) {
     if (!shouldCaptureKeyboard(event)) return;
     
     sendKeyInput(5, event.keyCode);
     event.preventDefault();
 });
-
 document.addEventListener("keyup", function (event) {
     if (!shouldCaptureKeyboard(event)) return;
 
@@ -755,7 +814,6 @@ function sendKeyInput(eventType, keyCode) {
     view.setUint32(1, keyCode, true);
     ws.send(buffer);
 }
-
 function sendMouseMove(x, y) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     
@@ -768,7 +826,6 @@ function sendMouseMove(x, y) {
     view.setFloat32(13, remoteScreenHeight, true);
     ws.send(buffer);
 }
-
 function sendMouseDown(button, x, y) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     
@@ -782,7 +839,6 @@ function sendMouseDown(button, x, y) {
     view.setFloat32(14, remoteScreenHeight, true);
     ws.send(buffer);
 }
-
 function sendMouseUp(button) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     
@@ -792,7 +848,6 @@ function sendMouseUp(button) {
     view.setUint8(1, button);
     ws.send(buffer);
 }
-
 function sendMouseWheel(deltaY) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     
@@ -858,7 +913,6 @@ function setupCanvasInputEvents() {
     
     log("Input events attached to canvas");
 }
-
 const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
@@ -879,7 +933,6 @@ function toggleRecording() {
         startRecording();
     }
 }
-
 function startRecording() {
     const canvas = document.getElementById("videoCanvas");
     if (!canvas) {
@@ -951,7 +1004,6 @@ function startRecording() {
         log("Failed to start recording: " + e.message);
     }
 }
-
 function stopRecording() {
     if (mediaRecorder && mediaRecorder.state !== "inactive") {
         mediaRecorder.stop();
@@ -973,7 +1025,6 @@ function stopRecording() {
     
     log("Recording stopped");
 }
-
 function saveRecording() {
     if (recordedChunks.length === 0) {
         log("No recorded data to save!");
@@ -1008,7 +1059,6 @@ function saveRecording() {
     
     recordedChunks = [];
 }
-
 function updateRecordingTimer() {
     if (!isRecording || !recordingStartTime) return;
     

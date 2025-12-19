@@ -1,24 +1,29 @@
 #include "core/pubsub_broker.hpp"
 #include "core/session.hpp"
 #include <iostream>
+#include <algorithm>
 
 PubSubBroker* PubSubBroker::s_instance = nullptr;
 
 PubSubBroker& PubSubBroker::get_instance() {
-    if (s_instance) return *s_instance;
-    static PubSubBroker fallback;
-    return fallback;
+    static PubSubBroker instance;
+    return instance;
 }
-
-void PubSubBroker::set_instance(PubSubBroker* inst) {
-    s_instance = inst;
-}
-void PubSubBroker::subscribe(const std::string& topic, Session* session) {
+void PubSubBroker::subscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto& subscribers = m_subscribers[topic];
-    subscribers.push_back(session->shared_from_this());
+    
+    // Avoid duplicate subscriptions
+    for (const auto& weak_sess : subscribers) {
+        if (auto shared_sess = weak_sess.lock()) {
+            if (shared_sess.get() == session.get()) {
+                return; // Already subscribed
+            }
+        }
+    }
+    subscribers.push_back(session);
 }
-void PubSubBroker::unsubscribe(const std::string& topic, Session* session) {
+void PubSubBroker::unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto it = m_subscribers.find(topic);
     if (it != m_subscribers.end()) {
@@ -27,7 +32,7 @@ void PubSubBroker::unsubscribe(const std::string& topic, Session* session) {
             std::remove_if(subscribers.begin(), subscribers.end(),
                 [session](const std::weak_ptr<Session>& weak_sess) {
                     auto shared_sess = weak_sess.lock();
-                    return !shared_sess || shared_sess.get() == session;
+                    return !shared_sess || shared_sess.get() == session.get();
                 }),
             subscribers.end()
         );

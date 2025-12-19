@@ -1,7 +1,7 @@
 #include "modules/file.hpp"
 #include "core/session.hpp"
 
-File::File(Session* session) : m_session(session), m_remaining_bytes(0) {}
+File::File(std::weak_ptr<Session> session) : m_session(session), m_remaining_bytes(0) {}
 File::~File() {
     if (m_ofs.is_open()) m_ofs.close();
 }
@@ -36,6 +36,9 @@ void File::upload_file(const std::vector<std::string>& args) {
     m_remaining_bytes = std::stoull(args[1]);
 }
 void File::download_file(const std::string& filepath) {
+    auto session = m_session.lock();
+    if (!session) return;
+
     std::ifstream ifs(filepath, std::ios::binary);
     if (!ifs) return;
 
@@ -53,7 +56,7 @@ void File::download_file(const std::string& filepath) {
     memcpy(header.data() + 4, &filesize, 8);
     memcpy(header.data() + 12, filename.data(), name_len);
 
-    m_session->send_binary(header.data(), header.size());
+    session->send_binary(header.data(), header.size());
         constexpr size_t CHUNK = 32 * 1024;
     std::vector<uint8_t> buffer(CHUNK);
 
@@ -61,11 +64,14 @@ void File::download_file(const std::string& filepath) {
         ifs.read((char*)buffer.data(), buffer.size());
         size_t n = ifs.gcount();
         if (n > 0) {
-            m_session->send_binary(buffer.data(), n);
+            session->send_binary(buffer.data(), n);
         }
     }
 }
 void File::list_directory(const std::string& dirpath) {
+    auto session = m_session.lock();
+    if (!session) return;
+
     std::ostringstream json;
     json << "file_list:{\"path\":\"";
     
@@ -97,7 +103,7 @@ void File::list_directory(const std::string& dirpath) {
 #endif
         json << "]}";
         std::string result = json.str();
-        m_session->send_text((uint8_t*)result.c_str(), result.size());
+        session->send_text((uint8_t*)result.c_str(), result.size());
         return;
     }
     
@@ -142,16 +148,19 @@ void File::list_directory(const std::string& dirpath) {
         }
     } catch (const std::exception& e) {
         std::string error = "file_list:{\"error\":\"" + std::string(e.what()) + "\",\"files\":[]}";
-        m_session->send_text((uint8_t*)error.c_str(), error.size());
+        session->send_text((uint8_t*)error.c_str(), error.size());
         return;
     }
     
     json << "]}";
     std::string result = json.str();
-    m_session->send_text((uint8_t*)result.c_str(), result.size());
+    session->send_text((uint8_t*)result.c_str(), result.size());
 }
 
 void File::create_file(const std::string& filepath) {
+    auto session = m_session.lock();
+    if (!session) return;
+
     std::ofstream ofs(filepath);
     bool ok = ofs.good();
     if (ofs) ofs.close();
@@ -159,10 +168,13 @@ void File::create_file(const std::string& filepath) {
     std::string msg = ok 
         ? "file_create:{\"success\":true,\"path\":\"" + filepath + "\"}"
         : "file_create:{\"success\":false,\"error\":\"Failed to create\"}";
-    m_session->send_text((uint8_t*)msg.c_str(), msg.size());
+    session->send_text((uint8_t*)msg.c_str(), msg.size());
 }
 
 void File::delete_file(const std::string& filepath) {
+    auto session = m_session.lock();
+    if (!session) return;
+
     std::error_code ec;
     bool success = false;
     
@@ -188,7 +200,7 @@ void File::delete_file(const std::string& filepath) {
     json << "}";
     
     std::string result = json.str();
-    m_session->send_text((uint8_t*)result.c_str(), result.size());
+    session->send_text((uint8_t*)result.c_str(), result.size());
 }
 
 // file upload helper

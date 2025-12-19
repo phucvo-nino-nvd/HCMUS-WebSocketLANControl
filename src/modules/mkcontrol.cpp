@@ -2,7 +2,7 @@
 #include "core/session.hpp"
 #include <iostream>
 
-MKControl::MKControl(Session* session) : m_session(session) {}
+MKControl::MKControl(std::weak_ptr<Session> session) : m_session(session) {}
 MKControl::~MKControl() {
     DetachFromInputDesktop();
 }

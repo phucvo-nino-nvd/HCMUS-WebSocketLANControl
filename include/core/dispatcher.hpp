@@ -5,6 +5,8 @@
 #include <thread>
 #include <vector>
 #include <string>
+#include <mutex>
+#include <atomic>
 #include <boost/beast/core/flat_buffer.hpp>
 
 #include "common/iprocess.hpp"
@@ -32,18 +34,35 @@ class Dispatcher {
         MKCONTROL,
         NONE
     };
+public:
+    struct ThreadSafe {
+        std::mutex m_mtx;
+        std::thread m_thread;
+        std::atomic<bool> m_running{false};
+        
+        ~ThreadSafe() {
+            m_running = false;
+            if (m_thread.joinable()) {
+                m_thread.join();
+            }
+        }
+    };
 private:
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
     TYPE m_type;
+
 public:
     std::unordered_map<std::string, std::unique_ptr<IProcess>> m_processes;
-    std::unordered_map<std::string, std::thread> m_threads;
+    std::unordered_map<std::string, std::unique_ptr<ThreadSafe>> m_threads;
+
 public:
-    Dispatcher(Session* session);
+    Dispatcher(std::shared_ptr<Session> session);
     ~Dispatcher();
+
 public:
     void handle_cmd(const std::string& cmd_str);
     void handle_binary(const boost::beast::flat_buffer& buffer);
+
 public:
     void start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args={});
     void stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args={});

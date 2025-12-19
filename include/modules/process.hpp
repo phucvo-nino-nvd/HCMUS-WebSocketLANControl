@@ -6,6 +6,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <string>
+#include <memory>
 
 #include <tlhelp32.h>   // for listing processes
 #include <shellapi.h>   // for start / stop process
@@ -15,9 +16,9 @@
 
 class Session; // Forward declaration
 class Process : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
 public:
-    Process(Session* session);
+    Process(std::weak_ptr<Session> session);
     ~Process();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

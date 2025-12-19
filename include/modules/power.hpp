@@ -1,14 +1,15 @@
 #pragma once
 #include <windows.h>
 #include <string>
+#include <memory>
 
 #include "common/iprocess.hpp"
 
 class Session; // Forward declaration
 class Power : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
 public:
-    Power(Session* session);
+    Power(std::weak_ptr<Session> session);
     ~Power();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

@@ -5,19 +5,20 @@
 #include <atomic>
 #include <string>
 #include <iostream>
+#include <memory>
 
 #include "common/iprocess.hpp"
 
 class Session; // Forward declaration
 class KeyLogger : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
     std::atomic<bool> m_running;
 
     HHOOK m_hook;
     HWINEVENTHOOK m_winHook;
     static KeyLogger* m_instance;
 public:
-    KeyLogger(Session* session);
+    KeyLogger(std::weak_ptr<Session> session);
     ~KeyLogger();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

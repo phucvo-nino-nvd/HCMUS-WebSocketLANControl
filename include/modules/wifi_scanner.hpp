@@ -1,14 +1,15 @@
 #pragma once
 #include <string>
 #include<vector>
+#include <memory>
 
 #include "common/iprocess.hpp"
 
 class Session; // Forward declaration
 class WifiScanner : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
 public:
-    WifiScanner(Session* session);
+    WifiScanner(std::weak_ptr<Session> session);
     ~WifiScanner();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

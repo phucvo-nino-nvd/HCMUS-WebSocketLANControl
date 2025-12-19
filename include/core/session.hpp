@@ -20,6 +20,7 @@ public:
     Session(int id, Server* server, boost::asio::ip::tcp::socket socket);
     ~Session();
 
+    void init();
     void start();
     void read();
     void close();

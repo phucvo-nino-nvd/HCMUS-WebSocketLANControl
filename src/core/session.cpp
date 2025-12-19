@@ -11,13 +11,15 @@ Session::Session(int id, Server* server, boost::asio::ip::tcp::socket socket)
     : m_id(id),
       m_server(server),
       m_ws(std::make_shared<boost::beast::websocket::stream<boost::asio::ip::tcp::socket>>(std::move(socket))) {
-    m_dispatcher = std::make_unique<Dispatcher>(this);
 }
 
 Session::~Session() {
     std::cout << "Client [" << m_id << "] session destroyed, data cleaned up." << std::endl;
 }
 
+void Session::init() {
+    m_dispatcher = std::make_unique<Dispatcher>(shared_from_this());
+}
 void Session::start() {
     auto self = shared_from_this();
     m_ws->async_accept(

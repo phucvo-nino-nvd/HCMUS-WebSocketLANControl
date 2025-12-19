@@ -4,7 +4,7 @@
 
 KeyLogger* KeyLogger::m_instance = nullptr;
 
-KeyLogger::KeyLogger(Session* session) : 
+KeyLogger::KeyLogger(std::weak_ptr<Session> session) : 
     m_session(session), m_running(true), m_hook(nullptr) { m_instance = this; }
 KeyLogger::~KeyLogger() { 
     m_instance = nullptr; 

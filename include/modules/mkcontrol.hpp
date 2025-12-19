@@ -3,6 +3,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <cstdint>
+#include <memory>
 #include <wtsapi32.h>
 #pragma comment(lib, "wtsapi32.lib")
 
@@ -25,7 +26,7 @@ public:
         MIDDLE = 2
     };
 private:
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
     HWND m_targetWindow{nullptr};
     std::string m_targetFilePath;
 
@@ -33,7 +34,7 @@ private:
     HDESK hDesk{nullptr};
     static bool is_attached;
 public:
-    MKControl(Session* session);
+    MKControl(std::weak_ptr<Session> session);
     ~MKControl();
     
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

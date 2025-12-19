@@ -27,6 +27,7 @@ void Server::start() {
                           << socket.remote_endpoint().address().to_string() << std::endl;
                 
                 auto session = std::make_shared<Session>(client_id, this, std::move(socket));
+                session->init();
                 add_client(client_id, session);
                 session->start();
             } else {
@@ -69,6 +70,7 @@ void Server::remove_client(int id) {
     std::lock_guard<std::mutex> lock(m_clients_mutex);
     auto it = m_clients.find(id);
     if (it != m_clients.end()) {
+        it->second->close();
         m_clients.erase(it);
         std::cout << "Client [" << id << "] removed. Total clients: " << m_clients.size() << std::endl;
     }

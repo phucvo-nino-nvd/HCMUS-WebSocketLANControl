@@ -1,7 +1,7 @@
 #include "modules/process.hpp"
 #include "core/session.hpp"
 
-Process::Process(Session* session) : m_session(session) {}
+Process::Process(std::weak_ptr<Session> session) : m_session(session) {}
 Process::~Process() {}
 
 void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {}
@@ -26,6 +26,9 @@ void Process::run(const std::string& sub_action, const std::vector<std::string>&
 // -------------------------------- PRIVATE METHODS --------------------------------
 
 void Process::list_processes() {
+    auto session = m_session.lock();
+    if (!session) return;
+
     HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     PROCESSENTRY32 pe;
     pe.dwSize = sizeof(pe);
@@ -43,16 +46,19 @@ void Process::list_processes() {
         ok = Process32Next(hSnapshot, &pe);
     }
 
-    m_session->send_text((uint8_t*)output.c_str(), output.size());
+    session->send_text((uint8_t*)output.c_str(), output.size());
     CloseHandle(hSnapshot);
 }
 void Process::list_applications() {
+    auto session = m_session.lock();
+    if (!session) return;
+    
     std::string out;
     EnumWindows(EnumApps, (LPARAM)&out);
 
     if (out.empty()) out = "No applications found\n";
 
-    m_session->send_text((uint8_t*)out.c_str(), out.size());
+    session->send_text((uint8_t*)out.c_str(), out.size());
 }
 void Process::start_process(const std::string& process_name) {
     std::string exe = process_name;

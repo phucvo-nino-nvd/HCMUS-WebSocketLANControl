@@ -1,12 +1,15 @@
 #include "modules/system_info.hpp"
 #include "core/session.hpp"
 
-SystemInfo::SystemInfo(Session* session) : m_session(session) {}
+SystemInfo::SystemInfo(std::weak_ptr<Session> session) : m_session(session) {}
 SystemInfo::~SystemInfo() {}
 
 void SystemInfo::start(const std::string& sub_action, const std::vector<std::string>& args) {}
 void SystemInfo::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
 void SystemInfo::run(const std::string& sub_action, const std::vector<std::string>& args) {
+    auto session = m_session.lock();
+    if (!session) return;
+
     if (sub_action.empty()) return;
 
     if (sub_action == "getall") {
@@ -24,7 +27,7 @@ void SystemInfo::run(const std::string& sub_action, const std::vector<std::strin
         ss << "}";
         
         std::string payload = ss.str();
-        m_session->send_text((uint8_t*)payload.c_str(), payload.size());
+        session->send_text((uint8_t*)payload.c_str(), payload.size());
     }
     else if (sub_action == "get" && args.size()) {
         std::string param = args[0];
@@ -38,7 +41,7 @@ void SystemInfo::run(const std::string& sub_action, const std::vector<std::strin
         else if (param == "username")   payload = get_username();
         else if (param == "pcname")     payload = get_pcname();
 
-        m_session->send_text((uint8_t*)payload.c_str(), payload.size());
+        session->send_text((uint8_t*)payload.c_str(), payload.size());
     }
 }
 

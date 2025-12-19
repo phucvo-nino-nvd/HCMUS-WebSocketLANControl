@@ -12,18 +12,19 @@
 #include <algorithm>
 #include <fstream>
 #include <filesystem>
+#include <memory>
 #include <boost/beast/core/flat_buffer.hpp>
 
 #include "common/iprocess.hpp"
 
 class Session; // Forward declaration
 class File : public IProcess {
-    Session* m_session;
+    std::weak_ptr<Session> m_session;
 
     size_t m_remaining_bytes;
     std::ofstream m_ofs;
 public:
-    File(Session* session);
+    File(std::weak_ptr<Session> session);
     ~File();
 public:
     void start(const std::string& sub_action, const std::vector<std::string>& args) override;

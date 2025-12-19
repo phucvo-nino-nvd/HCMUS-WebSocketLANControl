@@ -1,8 +1,10 @@
 #include "modules/stream.hpp"
 #include "core/session.hpp"
 #include "core/pubsub_broker.hpp"
+#include <chrono>
+#include <thread>
 
-Stream::Stream(Session* session) 
+Stream::Stream(std::weak_ptr<Session> session)
     : m_session(session), m_screenRunning(false), m_webcamRunning(false), 
       pSource(nullptr), pReader(nullptr),
       m_device(nullptr), m_ctx(nullptr), m_dupl(nullptr), m_stagingTex(nullptr),
@@ -22,9 +24,11 @@ Stream::~Stream() {
 }
 
 void Stream::start(const std::string& sub_action, const std::vector<std::string>& args) {
+    if(m_screenRunning || m_webcamRunning) return;
     if (sub_action.empty()) return;
     
     if (sub_action == "screen") {
+        m_forceNextKeyframe = true;
         // Check if screen is already running
         if (m_screenRunning) return;
         
@@ -89,10 +93,12 @@ void Stream::run(const std::string& sub_action, const std::vector<std::string>& 
 // ------------------------ SCREENSHOT USING H264 -----------------------
 
 void Stream::screenshot() {
+    auto session = m_session.lock();
+    if (!session) return;
+
     if (!m_dxgiInitialized && !InitializeDXGI()) {
         return;
     }
-    
     std::vector<uint8_t> bgraData;
     UINT32 width, height, stride;
     
@@ -103,22 +109,19 @@ void Stream::screenshot() {
     // Initialize H264 encoder if needed
     if (!m_h264Initialized || m_h264Width != width || m_h264Height != height) {
         CleanupH264();
-        if (!InitializeH264(width, height, 30, 4000000)) {
-            return;
-        }
-
-        m_forceNextKeyframe = true;
+        if (!InitializeH264(width, height, 30, 4000000)) return;
     }
     
     std::vector<uint8_t> h264Data;
     if (!EncodeFrameH264(bgraData.data(), width, height, stride, h264Data, m_forceNextKeyframe)) {
+        session->send_text((uint8_t*)("H264 warm-up\n"), 13);
         return;
     }
     if (m_forceNextKeyframe && !h264Data.empty()) {
         m_forceNextKeyframe = false;
     }
     
-    if (m_session && !h264Data.empty()) {
+    if (session && !h264Data.empty()) {
         PubSubBroker::get_instance().publish("screen", h264Data.data(), h264Data.size(), 1);
     }
 }

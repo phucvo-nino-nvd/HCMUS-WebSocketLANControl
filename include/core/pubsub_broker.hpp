@@ -16,9 +16,8 @@ private:
 public:
     static PubSubBroker& get_instance();
     // Set the per-server instance (server should call this during initialization)
-    static void set_instance(PubSubBroker* inst);
-    void subscribe(const std::string& topic, Session* session);
-    void unsubscribe(const std::string& topic, Session* session);
+    void subscribe(const std::string& topic, const std::shared_ptr<Session>& session);
+    void unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session);
     void publish(const std::string& topic, const uint8_t* data, size_t size, const int type);
     int subscriber_count(const std::string& topic);
 };
