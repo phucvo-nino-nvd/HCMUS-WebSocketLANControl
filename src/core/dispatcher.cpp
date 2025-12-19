@@ -167,13 +167,12 @@ void Dispatcher::run(const std::string& process_name, const std::string& sub_act
     }
 }
 void Dispatcher::cleanup() {
-    auto session = m_session.lock();
-    if (!session) return;
-
-    PubSubBroker::get_instance().unsubscribe("keylog", session);
-    PubSubBroker::get_instance().unsubscribe("screen", session);
-    PubSubBroker::get_instance().unsubscribe("webcam", session);
-    PubSubBroker::get_instance().unsubscribe("mkcontrol", session);
+    if (auto session = m_session.lock()) {
+        PubSubBroker::get_instance().unsubscribe("keylog", session);
+        PubSubBroker::get_instance().unsubscribe("screen", session);
+        PubSubBroker::get_instance().unsubscribe("webcam", session);
+        PubSubBroker::get_instance().unsubscribe("mkcontrol", session);
+    }
     m_type = TYPE::NONE;
 
     // Stop all processes 
@@ -188,9 +187,18 @@ void Dispatcher::cleanup() {
         std::lock_guard<std::mutex> lock(ts->m_mtx);
 
         if (ts->m_thread.joinable()) {
-            ts->m_thread.join();
+            try {
+                if (ts->m_thread.get_id() == std::this_thread::get_id()) {
+                    ts->m_thread.detach();
+                } else ts->m_thread.join();
+        
+            } catch (const std::system_error& e) {
+                std::cerr << "[Cleanup] Error joining thread. Forcefully detaching. " << e.what() << std::endl;
+                if (ts->m_thread.joinable()) {
+                    ts->m_thread.detach();
+                }
+            }
         }
-
         ts->m_running = false;
     }
 

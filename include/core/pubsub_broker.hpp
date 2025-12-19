@@ -18,6 +18,6 @@ public:
     // Set the per-server instance (server should call this during initialization)
     void subscribe(const std::string& topic, const std::shared_ptr<Session>& session);
     void unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session);
-    void publish(const std::string& topic, const uint8_t* data, size_t size, const int type);
+    void publish(const std::string& topic, const uint8_t* data, size_t size, bool is_text);
     int subscriber_count(const std::string& topic);
 };

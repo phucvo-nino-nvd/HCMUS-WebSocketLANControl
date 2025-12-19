@@ -38,7 +38,7 @@ void PubSubBroker::unsubscribe(const std::string& topic, const std::shared_ptr<S
         );
     }
 }
-void PubSubBroker::publish(const std::string& topic, const uint8_t* data, size_t size, const int type) {
+void PubSubBroker::publish(const std::string& topic, const uint8_t* data, size_t size, bool is_text) {
     std::vector<std::shared_ptr<Session>> alive;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -55,7 +55,7 @@ void PubSubBroker::publish(const std::string& topic, const uint8_t* data, size_t
             }
         }
     }
-    for (auto& session : alive) session->on_notify(data, size, type);
+    for (auto& session : alive) session->on_notify(data, size, is_text);
 }
 int PubSubBroker::subscriber_count(const std::string& topic) {
     std::lock_guard<std::mutex> lock(m_mutex);

