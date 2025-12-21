@@ -6,15 +6,13 @@
 #include <memory>
 
 class Session; // Forward declaration
-class PubSubBroker {
+class PubSub {
 private:
     std::unordered_map<std::string, std::vector<std::weak_ptr<Session>>> m_subscribers;
     std::mutex m_mutex;
 
-    static PubSubBroker* s_instance;
-
 public:
-    static PubSubBroker& get_instance();
+    static PubSub& instance();
     // Set the per-server instance (server should call this during initialization)
     void subscribe(const std::string& topic, const std::shared_ptr<Session>& session);
     void unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session);

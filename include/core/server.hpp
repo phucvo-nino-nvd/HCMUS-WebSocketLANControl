@@ -8,16 +8,16 @@
 #include <unordered_map>
 #include <mutex>
 
-#include "core/session.hpp"
-
 class Session; // Forward declaration
-class Server {
+class Pool;    // Forward declaration
+class Server : public std::enable_shared_from_this<Server>{
     boost::asio::io_context m_ioc;
     boost::asio::ip::tcp::acceptor m_acceptor;
 
     std::unordered_map<int, std::shared_ptr<Session>> m_clients;
     std::mutex m_clients_mutex;
 
+    std::shared_ptr<Pool> m_pool;
     static int m_id_counter;
 
 public:
@@ -31,6 +31,8 @@ public:
     // Client management
     void add_client(int id, std::shared_ptr<Session> client);
     void remove_client(int id);
-    size_t client_count();
+
+public:
+    Pool& get_pool();
 };
 

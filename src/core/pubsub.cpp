@@ -1,15 +1,13 @@
-#include "core/pubsub_broker.hpp"
+#include "core/pubsub.hpp"
 #include "core/session.hpp"
 #include <iostream>
 #include <algorithm>
 
-PubSubBroker* PubSubBroker::s_instance = nullptr;
-
-PubSubBroker& PubSubBroker::get_instance() {
-    static PubSubBroker instance;
-    return instance;
+PubSub& PubSub::instance() {
+    static PubSub ins;
+    return ins;
 }
-void PubSubBroker::subscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
+void PubSub::subscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto& subscribers = m_subscribers[topic];
     
@@ -23,7 +21,7 @@ void PubSubBroker::subscribe(const std::string& topic, const std::shared_ptr<Ses
     }
     subscribers.push_back(session);
 }
-void PubSubBroker::unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
+void PubSub::unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto it = m_subscribers.find(topic);
     if (it != m_subscribers.end()) {
@@ -38,7 +36,7 @@ void PubSubBroker::unsubscribe(const std::string& topic, const std::shared_ptr<S
         );
     }
 }
-void PubSubBroker::publish(const std::string& topic, const uint8_t* data, size_t size, bool is_text) {
+void PubSub::publish(const std::string& topic, const uint8_t* data, size_t size, bool is_text) {
     std::vector<std::shared_ptr<Session>> alive;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -47,17 +45,26 @@ void PubSubBroker::publish(const std::string& topic, const uint8_t* data, size_t
             auto& subscribers = it->second;
             for (auto it = subscribers.begin(); it != subscribers.end(); ) {
                 if (auto session = it->lock()) {
+                    if (!session->is_open()) {
+                        it = subscribers.erase(it);
+                        continue;
+                    }
                     alive.push_back(session);
                     ++it;
                 } else {
                     it = subscribers.erase(it); // Remove expired weak_ptr
+                    std::cout << "Removed expired subscriber from topic: " << topic << std::endl;
                 }
             }
         }
     }
-    for (auto& session : alive) session->on_notify(data, size, is_text);
+
+    for (auto& session : alive) {
+        if (is_text) session->send_text(data, size);
+        else         session->send_binary(data, size);
+    }
 }
-int PubSubBroker::subscriber_count(const std::string& topic) {
+int PubSub::subscriber_count(const std::string& topic) {
     std::lock_guard<std::mutex> lock(m_mutex);
     auto it = m_subscribers.find(topic);
     if (it == m_subscribers.end()) return 0;

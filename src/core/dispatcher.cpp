@@ -1,24 +1,25 @@
 #include "core/dispatcher.hpp"
 #include "core/session.hpp"
-#include "core/pubsub_broker.hpp"
+#include "core/pubsub.hpp"
+
+#include "modules/file.hpp"
+#include "modules/keylogger.hpp"
+#include "modules/mkcontrol.hpp"
+#include "modules/power.hpp"
+#include "modules/process.hpp"
+#include "modules/stream.hpp"
+#include "modules/system_info.hpp"
+#include "modules/wifi_scanner.hpp"
+
+#include <sstream>
 #include <iostream>
 
-Dispatcher::Dispatcher(std::shared_ptr<Session> session) : m_session(std::move(session)), m_type(TYPE::NONE) {
-    m_processes["keylog"]       = std::make_unique<KeyLogger>(m_session);
-    m_processes["power"]        = std::make_unique<Power>(m_session);
-    m_processes["stream"]       = std::make_unique<Stream>(m_session);
-    m_processes["wifi"]         = std::make_unique<WifiScanner>(m_session);
-    m_processes["sysinfo"]      = std::make_unique<SystemInfo>(m_session);
-    m_processes["process"]      = std::make_unique<Process>(m_session);
-    m_processes["file"]         = std::make_unique<File>(m_session);
-    m_processes["mkcontrol"]    = std::make_unique<MKControl>(m_session);
+Dispatcher& Dispatcher::instance() {
+    static Dispatcher ins;
+    return ins;
 }
 
-Dispatcher::~Dispatcher() {
-    cleanup();
-}
-
-void Dispatcher::handle_cmd(const std::string& cmd_str) {
+void Dispatcher::handle_cmd(std::shared_ptr<Session> session, const std::string& cmd_str) {
     // Simple command parsing: "keylog start" or "keylog stop"
     std::istringstream ss(cmd_str);
     Command cmd;
@@ -27,7 +28,6 @@ void Dispatcher::handle_cmd(const std::string& cmd_str) {
     ss >> cmd.action;
     ss >> cmd.sub_action;
 
-    // For file commands, get rest of line as single path argument (supports spaces)
     if (cmd.process_name == "file" && cmd.action == "run") {
         std::string rest;
         std::getline(ss >> std::ws, rest);
@@ -46,7 +46,7 @@ void Dispatcher::handle_cmd(const std::string& cmd_str) {
         std::string arg;
         while (ss >> arg) cmd.args.push_back(arg);
     }
-    
+
     // Debug output
     std::cout << "Received command: Process='" << cmd.process_name 
               << "' Action='" << cmd.action 
@@ -58,152 +58,93 @@ void Dispatcher::handle_cmd(const std::string& cmd_str) {
     } else std::cout << "'";
     std::cout << std::endl;
 
+    if (cmd.action == "start")      start(session, cmd.process_name, cmd.sub_action, cmd.args);
+    else if (cmd.action == "stop")  stop(session, cmd.process_name, cmd.sub_action, cmd.args);
+    else if (cmd.action == "run")   run(session, cmd.process_name, cmd.sub_action, cmd.args);
+    else std::cout << "Unknown action: " << cmd.action << std::endl;
+}
+void Dispatcher::handle_binary(std::shared_ptr<Session> session, const std::vector<uint8_t>& data) {
+    if (session->get_mode() == MODE::MKCONTROL) {
+        auto mkcontrol = std::dynamic_pointer_cast<MKControl>(get_processor("mkcontrol"));
+        if (mkcontrol) {
+            mkcontrol->HandleInputEvent(data.data(), data.size());
+        }
+    }
+    else if (session->get_mode() == MODE::FILE_UPLOAD) {
+        auto file = std::dynamic_pointer_cast<File>(get_processor("file"));
+        if (file) {
+            file->load_file(data);
+            if (file->get_remaining_bytes() == 0) session->set_mode(MODE::NONE);
+        }
+    }
+}
+
+void Dispatcher::start(std::shared_ptr<Session> session, const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto topic = process_name;
+    if (process_name == "keylog")                                   PubSub::instance().subscribe("keylog", session);
+    else if (process_name == "stream" && sub_action == "screen")    PubSub::instance().subscribe("screen", session), topic = "screen";
+    else if (process_name == "stream" && sub_action == "webcam")    PubSub::instance().subscribe("webcam", session), topic = "webcam";
+    else if (process_name == "mkcontrol") {
+        if (PubSub::instance().subscriber_count("mkcontrol") == 0) {
+            PubSub::instance().subscribe("mkcontrol", session);
+            session->set_mode(MODE::MKCONTROL);
+        } else {
+            session->send_text((uint8_t*)"MKControl is busy\n", 17);
+            return;
+        }
+    }
+
+    std::cout << "Subscriber count for topic '" << topic << "': " << PubSub::instance().subscriber_count(topic) << std::endl;
+    if (PubSub::instance().subscriber_count(topic) > 1) return; 
+
+    auto processor = get_processor(topic);
+    if (processor) processor->start(session, sub_action, args);
+    else std::cout << "No processor found for: " << process_name << std::endl;
+}
+void Dispatcher::stop(std::shared_ptr<Session> session, const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto topic = process_name;
+    if (process_name == "keylog")                                   PubSub::instance().unsubscribe("keylog", session);
+    else if (process_name == "stream" && sub_action == "screen")    PubSub::instance().unsubscribe("screen", session), topic = "screen";
+    else if (process_name == "stream" && sub_action == "webcam")    PubSub::instance().unsubscribe("webcam", session), topic = "webcam";
+    else if (process_name == "mkcontrol") {                         PubSub::instance().unsubscribe("mkcontrol", session), session->set_mode(MODE::NONE); }
     
-    if (cmd.action == "start")      start(cmd.process_name, cmd.sub_action, cmd.args);
-    else if (cmd.action == "stop")  stop(cmd.process_name, cmd.sub_action, cmd.args);
-    else if (cmd.action == "run")   run(cmd.process_name, cmd.sub_action, cmd.args);
-}
-void Dispatcher::handle_binary(const boost::beast::flat_buffer& buffer) {
-    auto session = m_session.lock();
-    if (!session) return;
-
-    if (m_type == TYPE::FILE_UPLOAD) {
-        auto* file = static_cast<File*>(m_processes["file"].get());
-        file->load_file(buffer);
-        
-        if (file->get_remaining_bytes() == 0) {
-            m_type = TYPE::NONE;
-            session->send_text((uint8_t*)"File upload completed\n", 22);
-        }
-    }
-    else if (m_type == TYPE::MKCONTROL) {
-        auto* mkcontrol = static_cast<MKControl*>(m_processes["mkcontrol"].get());
-        const uint8_t* data = static_cast<const uint8_t*>(buffer.data().data());
-        size_t size = buffer.size();
-        mkcontrol->HandleInputEvent(data, size);
-    }
-
-}
-void Dispatcher::start(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
-    auto it = m_processes.find(process_name);
-    auto session = m_session.lock();
-    if (!session) return;
-
-    if (it != m_processes.end()) {
-        std::string topic = process_name;
-        if (it->first == "keylog")              PubSubBroker::get_instance().subscribe("keylog", session);
-        else if (it->first == "stream") {
-            if (sub_action == "screen")         PubSubBroker::get_instance().subscribe("screen", session), topic = "screen";
-            else if (sub_action == "webcam")    PubSubBroker::get_instance().subscribe("webcam", session), topic = "webcam";
-        }
-        else if (it->first == "mkcontrol") {
-            if (PubSubBroker::get_instance().subscriber_count("mkcontrol") == 1) {
-                session->send_text((uint8_t*)"MKControl is busy\n", 17);
-                return;
-            }
-            m_type = TYPE::MKCONTROL;
-            PubSubBroker::get_instance().subscribe("mkcontrol", session);
-        }
-        if (PubSubBroker::get_instance().subscriber_count(topic) > 1) return; // Already running for other subscribers
-        auto& it_thread = m_threads[process_name];
-        if (!it_thread) it_thread = std::make_unique<ThreadSafe>();
-
-        ThreadSafe* ts = it_thread.get();
-        {
-            std::lock_guard<std::mutex> lock(ts->m_mtx);
-            if (ts->m_running) return; // Already running
-
-            ts->m_running = true;
-            ts->m_thread = std::thread([this, ts, process_name, sub_action, args]() {
-                auto& process = m_processes[process_name];
-                process->start(sub_action, args);
-                ts->m_running = false;
-            });
-        }
-    }
-}
-void Dispatcher::stop(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
-    auto it = m_processes.find(process_name);
-    auto session = m_session.lock();
-    if (!session) return;
-
-    if (it != m_processes.end()) {
-        std::string topic = process_name;
-        
-        if (it->first == "keylog")              PubSubBroker::get_instance().unsubscribe("keylog", session);
-        else if (it->first == "stream") {
-            if (sub_action == "screen")         PubSubBroker::get_instance().unsubscribe("screen", session), topic = "screen";
-            else if (sub_action == "webcam")    PubSubBroker::get_instance().unsubscribe("webcam", session), topic = "webcam";
-        }
-        else if (it->first == "mkcontrol")      PubSubBroker::get_instance().unsubscribe("mkcontrol", session), m_type = TYPE::NONE;
-        
-        std::cout << PubSubBroker::get_instance().subscriber_count(topic) << " subscribers remain for topic '" << topic << "'" << std::endl;
-        if (PubSubBroker::get_instance().subscriber_count(topic) > 0) return; // Still running for other subscribers
-
-        auto it_thread = m_threads.find(process_name);
-        if (it_thread == m_threads.end()) return;
-
-        ThreadSafe* ts = it_thread->second.get();
-        it->second->stop(sub_action, args);
-        {
-            std::lock_guard<std::mutex> lock(ts->m_mtx);
-            if (ts->m_running) {
-                ts->m_running = false;
-                if (ts->m_thread.joinable()) {
-                    ts->m_thread.join();
-                }
-                ts->m_running = false;
-            }
-        }
-        m_threads.erase(it_thread);
-    }
-}
-void Dispatcher::run(const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
-    auto it = m_processes.find(process_name);
-
-    if (it != m_processes.end()) {
-        if (it->first == "file" && sub_action == "upload")          m_type = TYPE::FILE_UPLOAD;
-        it->second->run(sub_action, args);
-    }
-}
-void Dispatcher::cleanup() {
-    if (auto session = m_session.lock()) {
-        PubSubBroker::get_instance().unsubscribe("keylog", session);
-        PubSubBroker::get_instance().unsubscribe("screen", session);
-        PubSubBroker::get_instance().unsubscribe("webcam", session);
-        PubSubBroker::get_instance().unsubscribe("mkcontrol", session);
-    }
-    m_type = TYPE::NONE;
-
-    // Stop all processes 
-    for (auto& [name, process] : m_processes) {
-        if (process) {
-            process->stop("", {});
-        }
-    }
+    std::cout << "Subscriber count for topic '" << topic << "': " << PubSub::instance().subscriber_count(topic) << std::endl;
+    if (PubSub::instance().subscriber_count(topic) > 0) return;
     
-    // Join all threads
-    for (auto& [name, ts] : m_threads) {
-        std::lock_guard<std::mutex> lock(ts->m_mtx);
-
-        if (ts->m_thread.joinable()) {
-            try {
-                if (ts->m_thread.get_id() == std::this_thread::get_id()) {
-                    ts->m_thread.detach();
-                } else ts->m_thread.join();
-        
-            } catch (const std::system_error& e) {
-                std::cerr << "[Cleanup] Error joining thread. Forcefully detaching. " << e.what() << std::endl;
-                if (ts->m_thread.joinable()) {
-                    ts->m_thread.detach();
-                }
-            }
-        }
-        ts->m_running = false;
-    }
-
-    m_threads.clear();
-    m_processes.clear();
+    auto processor = get_processor(topic);
+    if (processor) processor->stop(session, sub_action, args);
+    else std::cout << "No processor found for: " << topic << std::endl;
+}
+void Dispatcher::run(std::shared_ptr<Session> session, const std::string& process_name, const std::string& sub_action, const std::vector<std::string>& args) {
+    auto topic = process_name;
+    if (process_name == "file" && sub_action == "upload") session->set_mode(MODE::FILE_UPLOAD);
+    if (process_name == "stream" && sub_action == "screenshot")    PubSub::instance().subscribe("screen", session), topic = "screen";
+    if (process_name == "stream" && sub_action == "webcamshot")    PubSub::instance().subscribe("webcam", session), topic = "webcam";
+    auto processor = get_processor(topic);    
     
-    std::cout << "Dispatcher cleaned up all processes and threads." << std::endl;
+    if (processor) processor->run(session, sub_action, args);
+    else std::cout << "No processor found for: " << topic << std::endl;
+    
+    if (process_name == "stream" && sub_action == "screenshot")    PubSub::instance().unsubscribe("screen", session);
+    if (process_name == "stream" && sub_action == "webcamshot")    PubSub::instance().unsubscribe("webcam", session);
+}
+
+std::shared_ptr<IProcess> Dispatcher::get_processor(const std::string& process_name) {
+    std::lock_guard<std::mutex> lock(m_mtx);
+    auto it = m_processors.find(process_name);
+    if (it != m_processors.end()) return it->second;
+
+    std::shared_ptr<IProcess> proc = nullptr;
+    if (process_name == "keylog")                   proc = std::make_shared<KeyLogger>();
+    else if (process_name == "screen")              proc = std::make_shared<Stream>();
+    else if (process_name == "webcam")              proc = std::make_shared<Stream>();
+    else if (process_name == "power")               proc = std::make_shared<Power>();
+    else if (process_name == "mkcontrol")           proc = std::make_shared<MKControl>();
+    else if (process_name == "file")                proc = std::make_shared<File>();
+    else if (process_name == "process")             proc = std::make_shared<Process>();
+    else if (process_name == "sysinfo")             proc = std::make_shared<SystemInfo>();
+    else if (process_name == "wifi")                proc = std::make_shared<WifiScanner>();
+
+    if (proc) m_processors.emplace(process_name, proc);
+    return proc;
 }
