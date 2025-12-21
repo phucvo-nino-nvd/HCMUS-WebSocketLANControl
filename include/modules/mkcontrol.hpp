@@ -26,7 +26,6 @@ public:
         MIDDLE = 2
     };
 private:
-    std::weak_ptr<Session> m_session;
     HWND m_targetWindow{nullptr};
     std::string m_targetFilePath;
 
@@ -34,12 +33,12 @@ private:
     HDESK hDesk{nullptr};
     static bool is_attached;
 public:
-    MKControl(std::weak_ptr<Session> session);
+    MKControl();
     ~MKControl();
     
-    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
 
     // Public for binary input handling
     void HandleInputEvent(const uint8_t* data, size_t size);

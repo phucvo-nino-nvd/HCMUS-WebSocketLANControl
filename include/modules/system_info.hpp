@@ -11,14 +11,14 @@
 
 class Session; // Forward declaration
 class SystemInfo : public IProcess {
-    std::weak_ptr<Session> m_session;
 public:
-    SystemInfo(std::weak_ptr<Session> session);
+    SystemInfo();
     ~SystemInfo();
 public:
-    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+
 private:
     static ULONGLONG FileTimeToULL(const FILETIME& ft);
     int get_ram_usage() const;

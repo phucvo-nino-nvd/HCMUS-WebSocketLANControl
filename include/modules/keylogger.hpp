@@ -10,16 +10,14 @@
 #include "common/iprocess.hpp"
 
 class Session; // Forward declaration
-
 class KeyLogger : public IProcess {
-    std::weak_ptr<Session> m_session;
     std::atomic<bool> m_running;
     
 public:
-    KeyLogger(std::weak_ptr<Session> session);
+    KeyLogger();
     ~KeyLogger();
 
-    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
 };

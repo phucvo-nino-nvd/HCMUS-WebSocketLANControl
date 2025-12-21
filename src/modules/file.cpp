@@ -1,32 +1,34 @@
 #include "modules/file.hpp"
 #include "core/session.hpp"
+#include <chrono>
+#include <thread>
 
-File::File(std::weak_ptr<Session> session) : m_session(session), m_remaining_bytes(0) {}
+File::File() : m_remaining_bytes(0) {}
 File::~File() {
     if (m_ofs.is_open()) m_ofs.close();
 }
 
-void File::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void File::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
-void File::run(const std::string& sub_action, const std::vector<std::string>& args) {
+void File::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void File::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void File::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     // List command - can work without args (defaults to drives)
     if (sub_action == "list") {
         std::string path = args.empty() ? "" : args[0];
-        list_directory(path);
+        list_directory(session, path);
         return;
     }
     
     if (sub_action.empty() || args.empty()) return;
 
-    if (sub_action == "upload")         upload_file(args);
-    else if (sub_action == "download")  download_file(args[0]);
-    else if (sub_action == "create")    create_file(args[0]);
-    else if (sub_action == "delete")    delete_file(args[0]);
+    if (sub_action == "upload")         upload_file(session, args);
+    else if (sub_action == "download")  download_file(session, args[0]);
+    else if (sub_action == "create")    create_file(session, args[0]);
+    else if (sub_action == "delete")    delete_file(session, args[0]);
 }
 
 // -------------------------------- PRIVATE METHODS --------------------------------
 
-void File::upload_file(const std::vector<std::string>& args) {
+void File::upload_file(std::shared_ptr<Session> session, const std::vector<std::string>& args) {
     if (args.size() < 2) return;
     
     std::string filepath = args.empty() ? "uploaded_file.bin" : args[0];
@@ -35,10 +37,7 @@ void File::upload_file(const std::vector<std::string>& args) {
 
     m_remaining_bytes = std::stoull(args[1]);
 }
-void File::download_file(const std::string& filepath) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void File::download_file(std::shared_ptr<Session> session, const std::string& filepath) {
     std::ifstream ifs(filepath, std::ios::binary);
     if (!ifs) return;
 
@@ -66,12 +65,10 @@ void File::download_file(const std::string& filepath) {
         if (n > 0) {
             session->send_binary(buffer.data(), n);
         }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 }
-void File::list_directory(const std::string& dirpath) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void File::list_directory(std::shared_ptr<Session> session, const std::string& dirpath) {
     std::ostringstream json;
     json << "file_list:{\"path\":\"";
     
@@ -156,11 +153,7 @@ void File::list_directory(const std::string& dirpath) {
     std::string result = json.str();
     session->send_text((uint8_t*)result.c_str(), result.size());
 }
-
-void File::create_file(const std::string& filepath) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void File::create_file(std::shared_ptr<Session> session, const std::string& filepath) {
     std::ofstream ofs(filepath);
     bool ok = ofs.good();
     if (ofs) ofs.close();
@@ -170,11 +163,7 @@ void File::create_file(const std::string& filepath) {
         : "file_create:{\"success\":false,\"error\":\"Failed to create\"}";
     session->send_text((uint8_t*)msg.c_str(), msg.size());
 }
-
-void File::delete_file(const std::string& filepath) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void File::delete_file(std::shared_ptr<Session> session, const std::string& filepath) {
     std::error_code ec;
     bool success = false;
     
@@ -204,11 +193,11 @@ void File::delete_file(const std::string& filepath) {
 }
 
 // file upload helper
-void File::load_file(const boost::beast::flat_buffer& buffer) {
+void File::load_file(const std::vector<uint8_t>& data) {
     if (!m_ofs.is_open()) return;
 
-    size_t to_write = std::min(m_remaining_bytes, buffer.size());
-    m_ofs.write((const char*)buffer.data().data(), to_write);
+    size_t to_write = std::min(m_remaining_bytes, data.size());
+    m_ofs.write((const char*)data.data(), to_write);
     m_remaining_bytes -= to_write;
 
     if (m_remaining_bytes == 0) m_ofs.close();

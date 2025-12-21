@@ -1,15 +1,12 @@
 #include "modules/wifi_scanner.hpp"
 #include "core/session.hpp"
 
-WifiScanner::WifiScanner(std::weak_ptr<Session> session) : m_session(session) {}
+WifiScanner::WifiScanner() {}
 WifiScanner::~WifiScanner() {}
 
-void WifiScanner::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void WifiScanner::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
-void WifiScanner::run(const std::string& sub_action, const std::vector<std::string>& args) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void WifiScanner::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void WifiScanner::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void WifiScanner::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) return;
 
     if (sub_action == "getall") {
@@ -25,7 +22,8 @@ void WifiScanner::run(const std::string& sub_action, const std::vector<std::stri
         std::string result;
         for (const auto& profile : profiles) {
             std::string password = get_wifi_password(profile);
-            result += "Profile: " + profile + " | Password: " + password + "\n";
+            result = "Profile: " + profile + " | Password: " + password;
+            session->send_text((uint8_t*)result.c_str(), result.size());
         }
         session->send_text((uint8_t*)result.c_str(), result.size());
     }

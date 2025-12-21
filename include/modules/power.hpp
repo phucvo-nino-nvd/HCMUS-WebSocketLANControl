@@ -7,12 +7,11 @@
 
 class Session; // Forward declaration
 class Power : public IProcess {
-    std::weak_ptr<Session> m_session;
 public:
-    Power(std::weak_ptr<Session> session);
+    Power();
     ~Power();
 public:
-    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
 };

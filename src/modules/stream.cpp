@@ -1,11 +1,12 @@
 #include "modules/stream.hpp"
 #include "core/session.hpp"
-#include "core/pubsub_broker.hpp"
+#include "core/pubsub.hpp"
+
 #include <chrono>
 #include <thread>
 
-Stream::Stream(std::weak_ptr<Session> session)
-    : m_session(session), m_screenRunning(false), m_webcamRunning(false), 
+Stream::Stream()
+    : m_screenRunning(false), m_webcamRunning(false), 
       pSource(nullptr), pReader(nullptr),
       m_device(nullptr), m_ctx(nullptr), m_dupl(nullptr), m_stagingTex(nullptr),
       m_screenWidth(0), m_screenHeight(0), m_dxgiInitialized(false),
@@ -16,14 +17,14 @@ Stream::Stream(std::weak_ptr<Session> session)
     MFStartup(MF_VERSION);
 }
 Stream::~Stream() {
-    stop("", {});
+    stop(nullptr, "", {});
     CleanupH264();
     CleanupDXGI();
     MFShutdown();
     CoUninitialize();
 }
 
-void Stream::start(const std::string& sub_action, const std::vector<std::string>& args) {
+void Stream::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if(m_screenRunning || m_webcamRunning) return;
     if (sub_action.empty()) return;
     
@@ -33,7 +34,12 @@ void Stream::start(const std::string& sub_action, const std::vector<std::string>
         if (m_screenRunning) return;
         
         m_screenRunning = true;
+
         while (m_screenRunning) {
+            if (PubSub::instance().subscriber_count("screen") == 0) {
+                m_screenRunning = false;
+                break;
+            }
             screenshot();
         }
     }
@@ -43,12 +49,16 @@ void Stream::start(const std::string& sub_action, const std::vector<std::string>
         
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            PubSubBroker::get_instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, true);
+            PubSub::instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, true);
             return;
         }
         
         m_webcamRunning = true;
         while (m_webcamRunning) {
+            if (PubSub::instance().subscriber_count("webcam") == 0) {
+                m_webcamRunning = false;
+                break;
+            }
             webcamshot();
         }
         
@@ -57,7 +67,7 @@ void Stream::start(const std::string& sub_action, const std::vector<std::string>
         webcam_token = 0;
     }
 }
-void Stream::stop(const std::string& sub_action, const std::vector<std::string>& args) {
+void Stream::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) {
         // Stop all streams
         m_screenRunning = false;
@@ -70,7 +80,7 @@ void Stream::stop(const std::string& sub_action, const std::vector<std::string>&
         m_webcamRunning = false;
     }
 }
-void Stream::run(const std::string& sub_action, const std::vector<std::string>& args) {
+void Stream::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) return;
 
     if (sub_action == "screenshot") {
@@ -79,7 +89,7 @@ void Stream::run(const std::string& sub_action, const std::vector<std::string>& 
     else if (sub_action == "webcamshot") {
         Gdiplus::GdiplusStartup(&webcam_token, &webcam_start, NULL);
         if (!ActivateWebcam()) {
-            PubSubBroker::get_instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, true);
+            PubSub::instance().publish("webcam", (uint8_t*)("Webcam activation failed"), 24, true);
             return;
         }
         webcamshot();
@@ -89,13 +99,9 @@ void Stream::run(const std::string& sub_action, const std::vector<std::string>& 
     }
 }
 
-
 // ------------------------ SCREENSHOT USING H264 -----------------------
 
 void Stream::screenshot() {
-    auto session = m_session.lock();
-    if (!session) return;
-
     if (!m_dxgiInitialized && !InitializeDXGI()) {
         return;
     }
@@ -113,16 +119,13 @@ void Stream::screenshot() {
     }
     
     std::vector<uint8_t> h264Data;
-    if (!EncodeFrameH264(bgraData.data(), width, height, stride, h264Data, m_forceNextKeyframe)) {
-        session->send_text((uint8_t*)("H264 warm-up\n"), 13);
-        return;
-    }
+    if (!EncodeFrameH264(bgraData.data(), width, height, stride, h264Data, m_forceNextKeyframe)) return;
     if (m_forceNextKeyframe && !h264Data.empty()) {
         m_forceNextKeyframe = false;
     }
     
-    if (session && !h264Data.empty()) {
-        PubSubBroker::get_instance().publish("screen", h264Data.data(), h264Data.size(), false);
+    if (!h264Data.empty()) {
+        PubSub::instance().publish("screen", h264Data.data(), h264Data.size(), false);
     }
 }
 bool Stream::InitializeDXGI() {
@@ -651,7 +654,7 @@ void Stream::webcamshot() {
             UINT32 stride = width * 4;
             std::vector<uint8_t> h264Data;
             if (EncodeFrameH264(pData, width, height, stride, h264Data) && !h264Data.empty()) {
-                PubSubBroker::get_instance().publish("webcam", h264Data.data(), h264Data.size(), false);
+                PubSub::instance().publish("webcam", h264Data.data(), h264Data.size(), false);
             }
 
             pBuffer->Unlock();

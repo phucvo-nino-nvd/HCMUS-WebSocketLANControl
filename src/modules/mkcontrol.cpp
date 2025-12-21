@@ -2,17 +2,17 @@
 #include "core/session.hpp"
 #include <iostream>
 
-MKControl::MKControl(std::weak_ptr<Session> session) : m_session(session) {}
+MKControl::MKControl() {}
 MKControl::~MKControl() {
     DetachFromInputDesktop();
 }
 
-void MKControl::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void MKControl::stop(const std::string& sub_action, const std::vector<std::string>& args) {
+void MKControl::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void MKControl::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     DetachFromInputDesktop();
     is_attached = false;
 }
-void MKControl::run(const std::string& sub_action, const std::vector<std::string>& args) {}
+void MKControl::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
 
 bool MKControl::is_attached = false;
 

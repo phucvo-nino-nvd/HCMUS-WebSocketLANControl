@@ -43,7 +43,6 @@
 
 class Session; // Forward declaration
 class Stream : public IProcess {
-    std::weak_ptr<Session> m_session;
     std::atomic<bool> m_screenRunning;
     std::atomic<bool> m_webcamRunning;
     
@@ -54,6 +53,7 @@ class Stream : public IProcess {
     ID3D11Texture2D* m_stagingTex = nullptr;
     UINT32 m_screenWidth = 0;
     UINT32 m_screenHeight = 0;
+
     bool m_dxgiInitialized = false;
     
     // H264 Encoder
@@ -74,12 +74,12 @@ class Stream : public IProcess {
     IMFSourceReader* pReader;
 
 public:
-    Stream(std::weak_ptr<Session> session);
+    Stream();
     ~Stream();
 public:
-    void start(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void stop(const std::string& sub_action, const std::vector<std::string>& args) override;
-    void run(const std::string& sub_action, const std::vector<std::string>& args) override;
+    void start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
+    void run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) override;
 
 private:
     void screenshot();           

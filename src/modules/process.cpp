@@ -1,17 +1,17 @@
 #include "modules/process.hpp"
 #include "core/session.hpp"
 
-Process::Process(std::weak_ptr<Session> session) : m_session(session) {}
+Process::Process() {}
 Process::~Process() {}
 
-void Process::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void Process::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
-void Process::run(const std::string& sub_action, const std::vector<std::string>& args) {
+void Process::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void Process::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void Process::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action == "list") {
         if (args.empty()) return;
 
-        if (args[0] == "apps")              list_applications();
-        else if (args[0] == "processes")    list_processes();
+        if (args[0] == "apps")              list_applications(session);
+        else if (args[0] == "processes")    list_processes(session);
     } 
     else if (sub_action == "start") {
         if (args.empty()) return;
@@ -25,10 +25,7 @@ void Process::run(const std::string& sub_action, const std::vector<std::string>&
 
 // -------------------------------- PRIVATE METHODS --------------------------------
 
-void Process::list_processes() {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void Process::list_processes(std::shared_ptr<Session> session) {
     HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     PROCESSENTRY32 pe;
     pe.dwSize = sizeof(pe);
@@ -45,14 +42,10 @@ void Process::list_processes() {
 
         ok = Process32Next(hSnapshot, &pe);
     }
-
     session->send_text((uint8_t*)output.c_str(), output.size());
     CloseHandle(hSnapshot);
 }
-void Process::list_applications() {
-    auto session = m_session.lock();
-    if (!session) return;
-    
+void Process::list_applications(std::shared_ptr<Session> session) {
     std::string out;
     EnumWindows(EnumApps, (LPARAM)&out);
 

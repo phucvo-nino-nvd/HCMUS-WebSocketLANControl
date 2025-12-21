@@ -1,15 +1,12 @@
 #include "modules/system_info.hpp"
 #include "core/session.hpp"
 
-SystemInfo::SystemInfo(std::weak_ptr<Session> session) : m_session(session) {}
+SystemInfo::SystemInfo() {}
 SystemInfo::~SystemInfo() {}
 
-void SystemInfo::start(const std::string& sub_action, const std::vector<std::string>& args) {}
-void SystemInfo::stop(const std::string& sub_action, const std::vector<std::string>& args) {}
-void SystemInfo::run(const std::string& sub_action, const std::vector<std::string>& args) {
-    auto session = m_session.lock();
-    if (!session) return;
-
+void SystemInfo::start(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void SystemInfo::stop(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {}
+void SystemInfo::run(std::shared_ptr<Session> session, const std::string& sub_action, const std::vector<std::string>& args) {
     if (sub_action.empty()) return;
 
     if (sub_action == "getall") {
