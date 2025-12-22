@@ -35,13 +35,9 @@ void Stream::start(std::shared_ptr<Session> session, const std::string& sub_acti
         
         m_screenRunning = true;
 
-        while (m_screenRunning) {
-            if (PubSub::instance().subscriber_count("screen") == 0) {
-                m_screenRunning = false;
-                break;
-            }
-            screenshot();
-        }
+        while (m_screenRunning && PubSub::instance().subscriber_count("screen") != 0) screenshot();
+        
+        m_screenRunning = false;
     }
     else if (sub_action == "webcam") {
         // Check if webcam is already running
@@ -54,14 +50,9 @@ void Stream::start(std::shared_ptr<Session> session, const std::string& sub_acti
         }
         
         m_webcamRunning = true;
-        while (m_webcamRunning) {
-            if (PubSub::instance().subscriber_count("webcam") == 0) {
-                m_webcamRunning = false;
-                break;
-            }
-            webcamshot();
-        }
+        while (m_webcamRunning && PubSub::instance().subscriber_count("webcam") != 0) webcamshot();
         
+        m_webcamRunning = false;
         DeactivateWebcam();
         Gdiplus::GdiplusShutdown(webcam_token);
         webcam_token = 0;
