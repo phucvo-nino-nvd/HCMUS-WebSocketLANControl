@@ -1,0 +1,140 @@
+.process-layout {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	gap: 15px;
+}
+
+.process-controls {
+	width: 100%;
+	background: var(--bg-card);
+	padding: 15px;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	display: grid;
+	grid-template-columns: 1fr 1fr 0.8fr;
+	gap: 20px;
+	align-items: end;
+}
+
+.process-controls h3 {
+	grid-column: 1 / -1;
+	margin-top: 0;
+	margin-bottom: 10px;
+	font-size: 1rem;
+	border-bottom: 1px solid var(--border);
+	padding-bottom: 8px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.control-group {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.control-group label {
+	font-size: 0.75rem;
+	color: var(--text-dim);
+	font-weight: 600;
+	text-transform: uppercase;
+}
+
+.input-row {
+	display: flex;
+	gap: 8px;
+}
+
+.input-row input {
+	flex: 1;
+	background: #09090b;
+}
+
+.btn-go {
+	background: var(--accent);
+	color: white;
+}
+
+.btn-kill {
+	background: var(--danger);
+	color: white;
+}
+
+.quick-actions {
+	display: flex;
+	gap: 10px;
+}
+
+.quick-actions button {
+	width: 150px;
+	flex: 1;
+	font-size: 0.8rem;
+	padding: 8px;
+	background: #27272a;
+	border: 1px solid var(--border);
+	color: var(--text);
+}
+
+.quick-actions button:hover {
+	border-color: var(--accent);
+	background: #3f3f46;
+}
+
+.process-terminal {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	background: #000;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.terminal-header {
+	background: #111;
+	padding: 5px 15px;
+	font-size: 0.75rem;
+	color: var(--text-dim);
+	border-bottom: 1px solid #333;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.terminal-header button {
+	background: none;
+	color: #666;
+	padding: 2px;
+}
+
+.terminal-header button:hover {
+	color: #fff;
+}
+
+.terminal-body {
+	flex: 1;
+	padding: 15px;
+	overflow-y: auto;
+	font-family: 'Consolas', monospace;
+	font-size: 0.9rem;
+	color: #22c55e;
+	white-space: pre-wrap;
+	line-height: 1.4;
+}
+
+.log-line {
+	padding: 6px 10px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+	font-family: 'Consolas', monospace;
+	font-size: 0.85rem;
+	display: flex;
+	gap: 10px;
+}
+
+@media (max-width: 900px) {
+	.process-controls {
+		grid-template-columns: 1fr;
+	}
+}

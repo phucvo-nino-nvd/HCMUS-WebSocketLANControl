@@ -1,0 +1,94 @@
+.stream-layout {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	gap: 15px;
+}
+
+.stream-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	background: var(--bg-card);
+	padding: 10px 15px;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+}
+
+.left-controls {
+	display: flex;
+	gap: 10px;
+}
+
+.left-controls button {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	background: #27272a;
+	color: var(--text);
+	border: 1px solid #3f3f46;
+}
+
+.left-controls button:hover {
+	background: #3f3f46;
+	border-color: var(--text-dim);
+}
+
+.btn-snap {
+	background: rgba(245, 158, 11, 0.1) !important;
+	color: var(--warning) !important;
+	border-color: rgba(245, 158, 11, 0.3) !important;
+}
+
+.btn-snap:hover {
+	background: rgba(245, 158, 11, 0.2) !important;
+}
+
+.btn-stop-stream {
+	background: var(--danger) !important;
+	color: white !important;
+	border: none !important;
+}
+
+.rec-badge {
+	color: var(--danger);
+	font-weight: bold;
+	animation: blink 1s infinite;
+}
+
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+.viewport {
+	flex: 1;
+	background: black;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.stream-image {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.placeholder {
+	color: #3f3f46;
+	font-weight: 800;
+	font-size: 2rem;
+	letter-spacing: 2px;
+}
+
+.hint-text {
+	text-align: center;
+	font-size: 0.8rem;
+	color: var(--text-dim);
+}
