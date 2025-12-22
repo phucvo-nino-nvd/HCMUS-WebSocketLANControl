@@ -54,7 +54,7 @@ export const useNetworkScanner = () => {
 					const ws = new WebSocket(`ws://${ipAddr}:${scanPort}`);
 					const timer = setTimeout(() => {
 						if (!isResolved) { isResolved = true; try { ws.close(); } catch (e) { } resolve(null); }
-					}, 1000);
+					}, 2000);
 					ws.onopen = () => {
 						if (!isResolved) { isResolved = true; clearTimeout(timer); try { ws.close(); } catch (e) { } resolve({ ip: ipAddr, status: 'Online' }); }
 					};
