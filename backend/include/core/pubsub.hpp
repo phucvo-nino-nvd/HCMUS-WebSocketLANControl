@@ -1,0 +1,21 @@
+#pragma once
+#include <unordered_map>
+#include <vector>
+#include <string>
+#include <mutex>
+#include <memory>
+
+class Session; // Forward declaration
+class PubSub {
+private:
+    std::unordered_map<std::string, std::vector<std::weak_ptr<Session>>> m_subscribers;
+    std::mutex m_mutex;
+
+public:
+    static PubSub& instance();
+    // Set the per-server instance (server should call this during initialization)
+    void subscribe(const std::string& topic, const std::shared_ptr<Session>& session);
+    void unsubscribe(const std::string& topic, const std::shared_ptr<Session>& session);
+    void publish(const std::string& topic, const uint8_t* data, size_t size, bool is_text);
+    int subscriber_count(const std::string& topic);
+};
