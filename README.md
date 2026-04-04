@@ -2,7 +2,7 @@
 
 A comprehensive remote computer control and monitoring system over LAN using WebSocket. The project includes a C++ backend and React frontend for complete system management and monitoring.
 
-## 📋 Overview
+## Overview
 
 This project enables remote computer control and monitoring through a modern web interface. The system uses WebSocket for real-time communication between client and server, supporting powerful features such as:
 
@@ -15,7 +15,7 @@ This project enables remote computer control and monitoring through a modern web
 - WiFi management
 - Real-time system information (CPU, RAM, Disk)
 
-## 🏗️ Project Structure
+## Project Structure
 
 ```
 .
@@ -34,7 +34,7 @@ This project enables remote computer control and monitoring through a modern web
     └── package.json
 ```
 
-## 🚀 Backend (C++ Server)
+## Backend (C++ Server)
 
 ### System Requirements
 - Windows OS
@@ -61,7 +61,7 @@ cmake --build .
 
 Server will run on `ws://0.0.0.0:8080`
 
-## 🎨 Frontend (React Application)
+## Frontend (React Application)
 
 ### Requirements
 - Node.js 16+
@@ -92,7 +92,7 @@ Application will open at `http://localhost:3000`
 npm run build
 ```
 
-## 🔧 Tech Stack
+## Tech Stack
 
 ### Backend
 - **C++17**: Core language
@@ -109,14 +109,14 @@ npm run build
 - **Lucide React**: Modern icon set
 - **CSS Modules**: Component styling
 
-## 🔌 Connection Setup
+## Connection Setup
 
 1. Run the backend server on the machine to be controlled
 2. Open the frontend web app on the controlling machine
 3. Enter the server's IP:PORT address (default: `ws://192.168.x.x:8080`)
 4. Start using the features
 
-## 📝 WebSocket Protocol
+## WebSocket Protocol
 
 Server supports both binary and text messages:
 - **Binary**: Video frames (H.264)
@@ -130,17 +130,17 @@ Example command:
 }
 ```
 
-## 🔐 Security
+## Security
 
 **Note**: This project is designed for educational and research purposes. It should not be used in production environments without proper security measures:
 - No authentication/authorization
 - No end-to-end encryption
 - Should only be used on trusted LAN networks
 
-## 👥 Contributing
+## Contributing
 
 This project is developed by HCMUS students. All contributions are welcome!
 
-## 📄 License
+## License
 
 This project is developed for educational purposes at University of Science - Vietnam National University Ho Chi Minh City.
