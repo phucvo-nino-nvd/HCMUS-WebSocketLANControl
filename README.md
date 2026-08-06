@@ -34,6 +34,57 @@ This project enables remote computer control and monitoring through a modern web
     └── package.json
 ```
 
+## Architecture
+
+Layered flow: the React frontend talks to the C++ server over a single WebSocket (`ws://ip:8080`). The server accepts connections, hands each to a `Session`, queues incoming messages on a thread `Pool`, and the `Dispatcher` routes them to feature modules. Continuous streams (screen, keylogger) are pushed back to subscribed clients via `Pub/Sub`.
+
+```mermaid
+flowchart TB
+    subgraph FE["Frontend — React App"]
+        UI["Dashboard UI<br/>(components / sidebar)"]
+        WSC["WebSocket Client<br/>(ws://ip:8080)"]
+        DEC["WebCodecs Decoder<br/>(VideoDecoder)"]
+        RC["Remote Control<br/>(mouse / keyboard)"]
+    end
+
+    subgraph BE["Backend — C++ / Boost.Beast + Asio"]
+        SRV["Server<br/>(TCP listen, clients)"]
+        SES["Session<br/>(WS handshake, R/W)"]
+        POOL["Thread Pool<br/>(task queue, workers)"]
+        DISP["Dispatcher<br/>(parse text/binary, route)"]
+        PS["Pub / Sub<br/>(topic broadcast)"]
+    end
+
+    subgraph MOD["Modules"]
+        M["File Manager · Process Manager · Screen Streaming · MK Control<br/>Keylogger · WiFi Scanner · System Info · Power Control · Hiding"]
+    end
+
+    subgraph OS["Windows OS Layer"]
+        API["Win32 · WTS · GDI+ · DXGI / D3D11 · Media Foundation · Shell32 · ws2_32"]
+    end
+
+    UI --> WSC
+    WSC <-->|"binary stream / JSON cmds"| SRV
+    SRV --> SES --> POOL --> DISP
+    DISP --> PS
+    DISP -->|"run module handler"| MOD
+    PS -->|"publish"| WSC
+    DEC --> UI
+    RC --> WSC
+    MOD -->|"system calls"| API
+```
+
+### Screen Streaming Pipeline (real-time)
+
+```mermaid
+flowchart LR
+    A["Screen Capture<br/>(DXGI / D3D11)"] -->|"~30 fps BGRA"| B["Color Convert<br/>(BGRA → NV12)"]
+    B -->|"NV12"| C["H.264 Encode<br/>(Media Foundation MFT)"]
+    C -->|"H.264"| D["Binary WS Frames<br/>(port 8080)"]
+    D -->|"binary"| E["WebCodecs Decoder<br/>(VideoDecoder)"]
+    E -->|"decode"| F["Canvas Render<br/>(drawImage)"]
+```
+
 ## Backend (C++ Server)
 
 ### System Requirements
@@ -99,7 +150,7 @@ npm run build
 - **Boost.Beast**: WebSocket & HTTP server
 - **Boost.Asio**: Async I/O
 - **Windows API**: System operations, screen capture
-- **FFmpeg/libx264**: Video encoding
+- **Media Foundation (MFT)**: H.264 video encoding
 
 ### Frontend
 - **React 19**: UI framework
@@ -140,7 +191,3 @@ Example command:
 ## Contributing
 
 This project is developed by HCMUS students. All contributions are welcome!
-
-## License
-
-This project is developed for educational purposes at University of Science - Vietnam National University Ho Chi Minh City.
